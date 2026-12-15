@@ -7,7 +7,7 @@ configuration:
   analytics:
     provider: plausible
   locale: en-US
-  baseUrl: tdh0ang.github.io
+  baseUrl: tdh0ang.github.io/engineering-kb
   ignorePatterns:
     - private
     - templates
