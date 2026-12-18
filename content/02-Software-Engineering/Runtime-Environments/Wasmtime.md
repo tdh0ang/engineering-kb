@@ -6,6 +6,11 @@ title: Wasmtime
 > A fast and secure runtime for WebAssembly
 > -- [Wasmtime](https://wasmtime.dev/)
 
+## Architecture
+
+![[wasmruntime_arch.png]]
+
+Somewhat comparable to [[02-Software-Engineering/Runtime-Environments/Java-Virtual-Machine|JVM]], Wasmtime enables running `.wasm` binaries on any system which has the runtime installed. The runtime handles the binary and things like system calls.
 ## Features
 As stated on their webpage:
 - Fast

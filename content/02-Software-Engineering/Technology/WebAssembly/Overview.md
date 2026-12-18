@@ -14,13 +14,16 @@ A runtime is also required, for embedded its usually [[02-Software-Engineering/R
 
 ## Why WebAssembly
 Some architecture principles:
-- **Security:** Runs in a sandbox, isolated from host
+- **Security:** Runs in a sandbox, isolated from host (isolation being crucial for [[04-Systems-Engineering/Standards/DO-178C|certification]])
 - **Performance:** Execution speed is close to native performance
 - **Portability:** Independent from platform/arch (as long as runtime is present)
 For a Wasm component to access the host, it has to be specified in the [[02-Software-Engineering/Technology/WebAssembly/WebAssembly-Interface-Type|WIT]] explicitly or else it reports it or fails silently.
 
 ## Wasm Module vs Component
-...
+**Wasm Modules** are the simplest form of wasm binaries, with some drawbacks such as only being able to use integer or floating point as args or return. A string would need to pass an adress offset as well as the string length for instance. Furthermore, data representation differ from languages and a module needs to import/export memory for it to work.
+
+This is why **Wasm Components** exist, which solve the complexity that would come with core modules. And on top of that we get [[02-Software-Engineering/Technology/WebAssembly/WebAssembly-System-Interface|WASI]] with components, enabling host interaction. 
+
 ## Example
 Several languages have a compiler for Wasm, though I find Rust to be quite solid and also fairly easy as well. 
 
