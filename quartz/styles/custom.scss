@@ -1324,6 +1324,166 @@ html #mermaid-container {
   }
 }
 
+// --- Folder / tag listing plates -------------------------------------------
+// Folder pages render their entries as plain white headings by default; turn
+// each row into a livery plate with an unmistakable hover state.
+
+.page-listing {
+  margin-top: 1.25rem;
+
+  > p:first-child {
+    margin-bottom: 0.85rem;
+    color: var(--gray);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+
+  ul.section-ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0.85rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li.section-li {
+    margin: 0;
+  }
+
+  li.section-li > .section {
+    position: relative;
+    display: grid;
+    grid-template-columns: 8.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0 1rem;
+    padding: 0.75rem 2.75rem 0.75rem 1.05rem;
+    background: linear-gradient(90deg, rgba(255, 59, 69, 0.05), transparent 55%), var(--n1);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line-strong);
+    border-radius: 2px;
+    box-shadow: 4px 4px 0 0 #000;
+    transition:
+      transform var(--ease),
+      box-shadow var(--ease),
+      border-color var(--ease),
+      background var(--ease);
+
+    // arrow cue on the right
+    &::after {
+      content: "\2192";
+      position: absolute;
+      top: 50%;
+      right: 1.05rem;
+      transform: translateY(-50%);
+      color: var(--gray);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      opacity: 0.55;
+      pointer-events: none;
+      transition:
+        color var(--ease),
+        transform var(--ease),
+        opacity var(--ease);
+    }
+
+    .meta {
+      margin: 0;
+      opacity: 1;
+      color: var(--gray);
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      line-height: 1.4rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+
+      time {
+        color: inherit;
+      }
+    }
+
+    .desc {
+      min-width: 0;
+
+      h2,
+      h3 {
+        margin: 0;
+        font-size: 1.7rem;
+        line-height: 1.05;
+
+        a {
+          display: inline-block;
+          padding: 0;
+          background: transparent;
+          border: none;
+          color: var(--white);
+          font-family: var(--headerFont);
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+          transition: color var(--ease);
+
+          // stretch the link over the whole plate
+          &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+          }
+        }
+      }
+    }
+
+    // Hover: red headline + red wash + red edge + lift with hard red shadow
+    &:hover {
+      transform: translate(-2px, -2px);
+      border-color: var(--red);
+      border-left-color: var(--red);
+      background:
+        linear-gradient(90deg, rgba(255, 59, 69, 0.18), rgba(255, 59, 69, 0.05) 62%, transparent),
+        var(--n1);
+      box-shadow: 7px 6px 0 0 var(--red);
+
+      .desc h2 a,
+      .desc h3 a {
+        color: var(--red-text);
+      }
+
+      .meta {
+        color: var(--darkgray);
+      }
+
+      &::after {
+        color: var(--red-text);
+        opacity: 1;
+        transform: translate(3px, -50%);
+      }
+    }
+  }
+}
+
+// Compact listing inside hover previews
+.popover .page-listing {
+  margin-top: 0.5rem;
+
+  li.section-li > .section {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+    padding: 0.45rem 0.65rem;
+    box-shadow: none;
+
+    .desc h2,
+    .desc h3 {
+      font-size: 1.05rem;
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
 // --- Left sidebar card -----------------------------------------------------
 
 .page > #quartz-body .sidebar {
@@ -2469,5 +2629,16 @@ body[data-slug="index"] {
 
   .nismo-hero .nismo-hero-title {
     font-size: clamp(2.8rem, 15vw, 4.4rem);
+  }
+
+  .page-listing li.section-li > .section {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+    padding: 0.65rem 2.4rem 0.65rem 0.9rem;
+
+    .desc h2,
+    .desc h3 {
+      font-size: 1.35rem;
+    }
   }
 }
