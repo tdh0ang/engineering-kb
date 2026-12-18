@@ -18,14 +18,14 @@ The hardware list is quite limited but here you go:
 - RPI5, 8GB RAM, with the respective PSU
 - Argon One V3 M.2 NVME case with fan
 - SSD, currently 2TB, crazy I know
-- [ADS-B Indoor Antenna](https://webshop.jetvision.de/produkt/53200/), more on that [[06-Projects/ADS-B-Antenna-RPI/index|here]]
+- [ADS-B Indoor Antenna](https://webshop.jetvision.de/produkt/53200/), more on that [[05-Projects/ADS-B-Antenna-RPI/index|here]]
 - Ethernet (!)
 
 ## Network
 So far pretty simple, and I am not looking to complicate it any soon even though I wanted to. I simply have the RPI directly connected to the router at home and that's it. Since I love diagrams, you can find a bit more detail under [[Network-Topology]].
 
 ## Storage
-Already mentioned my 2TB SSD, switched from my laptop to the RPI for no special reason. Apart from that I started an [[06-Projects/Raspberry-Pi-NAS/index|RPI NAS]]  just recently as of writing. 
+Already mentioned my 2TB SSD, switched from my laptop to the RPI for no special reason. Apart from that I started an [[05-Projects/Raspberry-Pi-NAS/index|RPI NAS]]  just recently as of writing. 
 
 ## Services
 The core of all home servers, I have plenty, my favorites are Home Assistant, Pi-hole and Nextcloud. But check out  [[01-Infrastructure/Homelab/Services/index|Services]] for much more!

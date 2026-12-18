@@ -32,34 +32,34 @@ Microcontrollers, electronics, communication protocols and real-time systems.
 
 Cybersecurity, reverse engineering, binary analysis and secure development.
 
-→ [[04-Security/index|Explore Security]]
+→ [[03-Security/index|Explore Security]]
 
 ### Systems Engineering
 
 Distributed systems, scheduling, virtualization and safety-critical systems.
 
-→ [[05-Systems-Engineering/index|Explore Systems Engineering]]
+→ [[04-Systems-Engineering/index|Explore Systems Engineering]]
 
 ### Projects
 
 Hardware, software projects, and implementation notes.
 
-→ [[06-Projects/index|Explore Projects]]
+→ [[05-Projects/index|Explore Projects]]
 
 ### Reference
 
 Commands, protocols, standards, datasheets and cheat sheets.
 
-→ [[07-Reference/index|Explore Reference]]
+→ [[06-Reference/index|Explore Reference]]
 
 ### Learning
 
 Study notes, concepts, research papers and tutorials.
 
-→ [[08-Learning/index|Explore Learning]]
+→ [[07-Learning/index|Explore Learning]]
 
 ### Resources
 
 Useful books, websites, repositories and tools.
 
-→ [[09-Resources/index|Explore Resources]]
+→ [[08-Resources/index|Explore Resources]]
