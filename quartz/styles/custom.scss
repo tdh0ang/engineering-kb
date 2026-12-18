@@ -877,6 +877,185 @@ strong {
   }
 }
 
+// Mermaid diagrams (Pele renderer) ------------------------------------------
+// The bundled Obsidian theme maps its --pele-* palette onto var(--mermaid-*)
+// variables that it then resets, so the SVG falls back to white boxes and dim
+// lines. Drive the palette directly from Nismo tokens instead: carbon boxes,
+// white labels, red arrows and outlines.
+
+:root,
+html .mermaid,
+html .mermaid-diagram,
+html .mermaid-content,
+html svg.pele,
+html #mermaid-container {
+  --pele-bg: var(--n0);
+  --pele-fg: var(--white);
+  --pele-muted: var(--gray);
+  --pele-line: var(--red-text);
+  --pele-surface: #1a1e25;
+  --pele-surface-alt: var(--n3);
+  --pele-border: var(--red-text);
+  --pele-accent: var(--red-text);
+  --pele-critical: var(--red-text);
+  --pele-error: var(--red-text);
+  --pele-font: var(--bodyFont);
+  --pele-font-mono: var(--codeFont);
+  --pele-radius: 2px;
+  --pele-title-weight: 700;
+  --pele-heading-weight: 700;
+  --pele-bold-weight: 600;
+}
+
+.mermaid-diagram {
+  position: relative;
+  margin: 1.5rem 0;
+  padding: 1.2rem 1rem;
+  background: linear-gradient(180deg, rgba(255, 59, 69, 0.06), transparent 9rem), var(--n1);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  box-shadow: 5px 5px 0 0 #000;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.mermaid-diagram .mermaid {
+  display: flex;
+  justify-content: center;
+  background: transparent;
+}
+
+.mermaid-diagram svg.pele,
+#mermaid-container svg.pele {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  font-family: var(--bodyFont);
+
+  .pele-edges {
+    stroke-width: 1.75px;
+    filter: drop-shadow(0 0 2px rgba(255, 59, 69, 0.4));
+  }
+
+  .pele-marker {
+    fill: var(--red-text);
+  }
+
+  .pele-node > rect,
+  .pele-node > polygon,
+  .pele-node > path,
+  .pele-node > circle,
+  .pele-node > ellipse {
+    rx: 2px;
+    stroke-width: 1.5px;
+  }
+
+  .pele-label {
+    fill: var(--white);
+    font-family: var(--bodyFont);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .pele-edge-label rect {
+    fill: var(--n0);
+    stroke: var(--line-strong);
+    stroke-width: 1px;
+  }
+
+  .pele-edge-label text {
+    fill: var(--darkgray);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+}
+
+// Expand-to-fullscreen button on the diagram panel
+.mermaid-diagram > .expand-button {
+  z-index: 2;
+  background: var(--n0);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  color: var(--red-text);
+  transition:
+    background-color var(--ease),
+    border-color var(--ease);
+
+  > svg {
+    fill: var(--red-text);
+    filter: none;
+  }
+
+  &:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+
+    > svg {
+      fill: #fff;
+    }
+  }
+}
+
+// Fullscreen Mermaid modal
+#mermaid-container {
+  background: rgba(5, 5, 6, 0.82);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+#mermaid-container > #mermaid-space {
+  background-color: var(--n1);
+  background-image:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, rgba(255, 59, 69, 0.08), transparent 14rem);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+  box-shadow: 8px 8px 0 0 #000;
+
+  > .mermaid-content {
+    box-sizing: border-box;
+    padding: 1rem;
+
+    pre {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+  }
+
+  > .mermaid-controls {
+    background: var(--n0);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    box-shadow: 3px 3px 0 0 #000;
+
+    .mermaid-control-button {
+      background: var(--n1);
+      border: 1px solid var(--line-strong);
+      border-radius: 0;
+      color: var(--red-text);
+      font-family: var(--mono);
+
+      &:hover {
+        background: var(--red);
+        border-color: var(--red);
+        color: #fff;
+      }
+    }
+  }
+}
+
+// Compact inside hover popovers
+.popover .mermaid-diagram {
+  margin: 0.75rem 0;
+  padding: 0.6rem;
+  box-shadow: none;
+}
+
 // Horizontal rule: centered slanted tri-colour livery bars.
 .markdown-preview-view hr,
 .el-hr > hr {

@@ -3,7 +3,7 @@ title: Welcome to My Digital Garden
 ---
 
 <div class="nismo-hero">
-  <p class="nismo-eyebrow"><span>Welcome to my</span> 001</p>
+  <p class="nismo-eyebrow"><span>Welcome to my</span></p>
   <h1 class="nismo-hero-title">Digital <em>Garden</em></h1>
   <p class="nismo-hero-lede">A collection of technical notes, projects, and things I am learning as I go, leaning into embedded (aerospace) and computer science. As with a digital garden, I document what I build and what I learn along the journey.</p>
 </div>
@@ -60,3 +60,5 @@ title: Welcome to My Digital Garden
 <pre class="poetry">CHASSIS // DIGITAL GARDEN
 ENGINE  // RUNNING
 STATUS  // IN PROGRESS</pre>
+<p class="nismo-section-label"><span>03</span> This Page</p>
+Written in obsidian and deployed via GitHub actions and Quartz with custom css, Nissan GTR Nismo inspired. 
