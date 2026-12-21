@@ -57,8 +57,9 @@ title: Welcome to My Digital Garden
 
 > One step at a time, whether its a small or big step.
 
-<pre class="poetry">CHASSIS // DIGITAL GARDEN
-ENGINE  // RUNNING
-STATUS  // IN PROGRESS</pre>
-<p class="nismo-section-label"><span>03</span> This Page</p>
-Written in obsidian and deployed via GitHub actions and Quartz with custom css, Nissan GTR Nismo inspired. 
+<p class="nismo-section-label"><span>03</span> About this Project</p>
+
+<pre class="poetry">
+BUILT WITH // OBSIDIAN + QUARTZ
+DEPLOYMENT // GITHUB ACTIONS
+DESIGN     // GT-R NISMO INSPIRED</pre>
