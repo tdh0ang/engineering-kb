@@ -1,3 +1,2644 @@
+@use "sass:map";
 @use "./variables.scss" as *;
 
-// put your custom CSS here!
+/* ==========================================================================
+   NISMO // CARBON — dark-only motorsport livery
+   --------------------------------------------------------------------------
+   Carbon black canvas, Championship White type, Nismo Red as a signal accent.
+   Sharp corners, hard offset shadows, slanted parallelogram stripes, mono
+   spec-plate labels. Red is rationed: links, active states, index tags,
+   quote glyphs and one stripe per component.
+
+   Sections
+     1. Tokens
+     2. Base canvas & global chrome
+     3. Typography
+     4. Article content (links, tables, code, blockquotes, callouts, hr)
+     5. Page chrome (header, sidebar card, explorer, right rail, footer)
+     6. Home page livery ("/")
+     7. Motion
+   ========================================================================== */
+
+/* 1. Tokens ================================================================ */
+
+:root,
+:root[saved-theme="light"],
+:root[saved-theme="dark"] {
+  color-scheme: dark;
+
+  // Mirrors quartz.config.yaml so the livery holds even without a theme attr.
+  --light: #0a0b0d;
+  --lightgray: #1b1e24;
+  --gray: #7f858e;
+  --darkgray: #c9cdd3;
+  --dark: #f4f4f1;
+  --secondary: #ff3b45;
+  --tertiary: #f4f4f1;
+  --highlight: rgba(255, 59, 69, 0.14);
+  --textHighlight: rgba(255, 59, 69, 0.35);
+
+  --n0: #0a0b0d; // page carbon
+  --n1: #121418; // panels, sidebar, code, callouts
+  --n2: #1b1e24; // raised / hover
+  --n3: #242830; // pressed / stronger hover
+  --line: #2a2e35; // hairline borders
+  --line-strong: #3c414a;
+  --nav-idle: #9aa1ac; // idle explorer rows (clearly dimmer than hover/active)
+  --white: #f4f4f1; // Championship White
+  --red: #d81e2c; // Nismo Red (fills)
+  --red-text: #ff3b45; // readable red on carbon (5.6:1 on --n0)
+  --red-hot: #ff5560;
+  --red-deep: #9e0b16;
+  --ink: #050506; // deepest black (shadows, header bars)
+  --mono: var(--codeFont);
+  --ease: 150ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* 2. Base canvas & global chrome =========================================== */
+
+html {
+  scrollbar-color: var(--red) var(--n1);
+}
+
+body {
+  background-color: var(--n0);
+  // subtle carbon weave + a red glow bleeding in from the top of the page
+  background-image:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.4) 0 1px, transparent 1px 8px),
+    radial-gradient(1100px 480px at 50% -10%, rgba(255, 59, 69, 0.09), transparent 65%);
+  background-attachment: fixed;
+  color: var(--darkgray);
+}
+
+// Livery splitter: fixed 4px bar across the top of the viewport.
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 4px;
+  z-index: 2000;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--red) 0 16%, var(--red-deep) 16% 16.6%, transparent 16.6%),
+    repeating-linear-gradient(
+      115deg,
+      var(--ink) 0 46px,
+      var(--red) 46px 82px,
+      var(--ink) 82px 108px,
+      rgba(244, 244, 241, 0.85) 108px 114px,
+      var(--ink) 114px 176px
+    );
+}
+
+// Redline scroll indicator riding on top of the splitter.
+@supports (animation-timeline: scroll()) {
+  body::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 4px;
+    width: 100%;
+    z-index: 2001;
+    pointer-events: none;
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, var(--red-text), var(--red-hot));
+    animation: nismo-redline linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes nismo-redline {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+::selection {
+  background: var(--red);
+  color: #fff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--red) var(--n1);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--n1);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--red);
+  border: 2px solid var(--n1);
+}
+
+:focus-visible {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+
+// Syntax highlighting always uses the dark Shiki palette.
+code[data-theme*=" "] {
+  color: var(--shiki-dark);
+}
+code[data-theme*=" "] span {
+  color: var(--shiki-dark);
+}
+
+/* 3. Typography ============================================================ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--headerFont);
+  color: var(--white);
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  font-weight: 700;
+  line-height: 1.08;
+}
+
+h1,
+.article-title {
+  font-size: clamp(2.5rem, 6vw, 3.9rem);
+  font-weight: 800;
+  letter-spacing: 0.005em;
+  line-height: 0.95;
+}
+
+h2 {
+  font-size: 2rem;
+  letter-spacing: 0.02em;
+}
+
+h3 {
+  font-size: 1.38rem;
+  letter-spacing: 0.035em;
+}
+
+h4,
+h5,
+h6 {
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+
+strong {
+  color: var(--white);
+  font-weight: 600;
+}
+
+.markdown-preview-view p,
+.markdown-preview-view li {
+  line-height: 1.65rem;
+}
+
+.markdown-preview-view p {
+  margin: 0.85rem 0;
+}
+
+// Reading measure + type scale inside articles
+.page > #quartz-body .center {
+  --article-pad: 0.25rem;
+}
+
+.article-title {
+  position: relative;
+  padding-left: 1.15rem;
+  margin-bottom: 0.9rem;
+
+  // slanted red race-number plate
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.06em;
+    bottom: 0.06em;
+    width: 0.5rem;
+    background: var(--red);
+    transform: skewX(-16deg);
+  }
+
+  // slanted livery ruler under the title
+  &::after {
+    content: "";
+    display: block;
+    width: 9rem;
+    height: 6px;
+    margin-top: 0.85rem;
+    background: linear-gradient(
+      90deg,
+      var(--red) 0 52%,
+      var(--white) 52% 68%,
+      var(--line-strong) 68% 100%
+    );
+    transform: skewX(-26deg);
+  }
+}
+
+.markdown-preview-view {
+  // section plates: slanted red tag + ruler that fades out
+  h2 {
+    position: relative;
+    margin-top: 3rem;
+    padding-left: 1.05rem;
+    padding-bottom: 0.55rem;
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.14em;
+      width: 0.42rem;
+      height: 0.95em;
+      background: var(--red);
+      transform: skewX(-16deg);
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: linear-gradient(
+        90deg,
+        var(--red) 0,
+        var(--red) 4.5rem,
+        var(--line-strong) 4.5rem,
+        var(--line) 100%
+      );
+    }
+  }
+
+  h3 {
+    position: relative;
+    margin-top: 2.2rem;
+    padding-left: 0.85rem;
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.18em;
+      width: 4px;
+      height: 0.9em;
+      background: var(--red);
+      transform: skewX(-16deg);
+    }
+  }
+
+  h4 {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    color: var(--red-text);
+    margin-top: 1.8rem;
+  }
+
+  > :first-child,
+  > .el-h2:first-child h2,
+  > .el-h3:first-child h3 {
+    margin-top: 0.5rem;
+  }
+
+  // heading anchor icon: slides in red
+  h1[id] > a[href^="#"],
+  h2[id] > a[href^="#"],
+  h3[id] > a[href^="#"],
+  h4[id] > a[href^="#"] {
+    color: var(--red-text);
+    transform: translateY(-0.1rem);
+
+    svg {
+      stroke: var(--red-text);
+    }
+  }
+}
+
+/* 4. Article content ======================================================= */
+
+// Links: red with a hard bottom edge, invert to a red chip on hover.
+.markdown-preview-view a {
+  color: var(--red-text);
+  font-weight: 600;
+  padding: 0 0.12em;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 2px solid rgba(255, 59, 69, 0.45);
+  text-decoration: none;
+  transition:
+    color var(--ease),
+    background-color var(--ease),
+    border-color var(--ease);
+
+  &:hover {
+    color: #fff;
+    background: var(--red);
+    border-color: var(--red);
+  }
+
+  &.internal {
+    background: transparent;
+    padding: 0 0.12em;
+    border-radius: 0;
+    line-height: inherit;
+    border-bottom: 2px solid rgba(255, 59, 69, 0.45);
+
+    &:hover {
+      color: #fff;
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    &:has(> img) {
+      padding: 0;
+      border-bottom: none;
+      background: transparent;
+    }
+
+    &.tag-link {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.05em 0.35em;
+      background: rgba(255, 59, 69, 0.1);
+      border: 1px solid rgba(255, 59, 69, 0.42);
+      border-bottom-width: 1px;
+
+      &::before {
+        color: var(--red-text);
+      }
+
+      &:hover {
+        color: #fff;
+        background: var(--red);
+        border-color: var(--red);
+        &::before {
+          color: #fff;
+        }
+      }
+    }
+
+    &.broken {
+      opacity: 0.45;
+    }
+  }
+
+  &.external {
+    .external-icon path {
+      fill: currentColor;
+    }
+  }
+
+  // Heading anchors must not turn into chips.
+  &[role="anchor"],
+  &[role="anchor"]:hover {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--red-text);
+  }
+}
+
+// Lists: red slanted bullets / markers
+.markdown-preview-view ul.has-list-bullet > li > .list-bullet {
+  background-color: transparent;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--red);
+  transform: skewX(-16deg);
+  border-radius: 0;
+  top: 0.45rem;
+}
+
+.markdown-preview-view ol > li::marker {
+  color: var(--red-text);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+// Tables: black header bar, mono caps, red field labels.
+.markdown-preview-view {
+  .table-container {
+    margin: 1.4rem 0;
+    overflow-x: auto;
+  }
+
+  .table-container > table,
+  table {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--line);
+    background: var(--n1);
+    font-size: 0.93rem;
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--white);
+    background: var(--ink);
+    border-bottom: 2px solid var(--red);
+    padding: 0.55rem 0.75rem;
+    line-height: 1.5rem;
+  }
+
+  td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    line-height: 1.55rem;
+  }
+
+  tbody tr {
+    border-bottom: none;
+    background: transparent;
+    transition: background-color var(--ease);
+
+    &:nth-child(even) {
+      background: rgba(255, 255, 255, 0.018);
+    }
+
+    &:hover {
+      background: rgba(255, 59, 69, 0.07);
+    }
+
+    &:last-child td {
+      border-bottom: none;
+    }
+  }
+
+  td strong {
+    color: var(--red-text);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+}
+
+// Code: carbon panel with a red stripe, square corners.
+.markdown-preview-view {
+  code,
+  kbd,
+  samp {
+    font-family: var(--codeFont);
+    font-variant-ligatures: none;
+  }
+
+  :not(pre) > code {
+    background: var(--n2);
+    color: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    padding: 0.06rem 0.34rem;
+    font-size: 0.84em;
+  }
+
+  pre {
+    background: var(--n1);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--red);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 0 #000;
+    padding: 0.35rem 0;
+    margin: 1.2rem 0;
+  }
+
+  pre code {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0.45rem 0;
+    font-size: 0.83rem;
+    box-shadow: none;
+  }
+
+  figure[data-rehype-pretty-code-figure] {
+    margin: 1.2rem 0;
+    line-height: 1.6rem;
+
+    & > [data-rehype-pretty-code-title] {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--gray);
+      background: var(--ink);
+      border: 1px solid var(--line);
+      border-bottom: 2px solid var(--red);
+      border-radius: 0;
+      padding: 0.28rem 0.7rem;
+      width: fit-content;
+      margin-bottom: 0;
+    }
+
+    & > [data-rehype-pretty-code-title] + pre {
+      margin-top: 0;
+      border-top: none;
+    }
+  }
+
+  pre > code > [data-line] {
+    border-left: 3px solid transparent;
+    padding-left: 0.4rem;
+
+    &::before {
+      color: rgba(127, 133, 142, 0.55);
+      font-size: 0.75rem;
+    }
+
+    &[data-highlighted-line] {
+      background: rgba(255, 59, 69, 0.1);
+      border-left-color: var(--red);
+
+      &::before {
+        color: var(--red-text);
+      }
+    }
+  }
+}
+
+// Blockquote: giant red hanging quote glyph + carbon plate with red edge.
+.markdown-preview-view blockquote {
+  position: relative;
+  margin: 1.9rem 0 1.9rem 2.9rem;
+  padding: 0.85rem 1.15rem 0.85rem 1.15rem;
+  border: none;
+  border-left: 2px solid var(--red);
+  background: linear-gradient(90deg, rgba(255, 59, 69, 0.09), transparent 72%), var(--n1);
+  box-shadow: 4px 4px 0 0 #000;
+  font-style: italic;
+
+  p {
+    font-style: italic;
+    color: var(--darkgray);
+    margin: 0.3rem 0;
+    line-height: 1.6rem;
+
+    &:first-child {
+      margin-top: 0;
+    }
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  &::before {
+    content: "\201C";
+    font-family: var(--headerFont);
+    font-weight: 800;
+    font-style: normal;
+    color: var(--red);
+    font-size: 5rem;
+    line-height: 1;
+    position: absolute;
+    top: -0.14em;
+    left: -1.6rem;
+    transform: skewX(-8deg);
+    text-shadow: 3px 3px 0 var(--n0);
+    pointer-events: none;
+  }
+
+  // small white slash finishing the red edge
+  &::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    bottom: -3px;
+    width: 14px;
+    height: 6px;
+    background: var(--white);
+    transform: skewX(-30deg);
+  }
+
+  em,
+  cite {
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gray);
+  }
+}
+
+// Callouts: cut-out decal title, carbon panel, square, hard shadow.
+.callout {
+  position: relative;
+  margin: 1.75rem 0;
+  padding: 0.9rem 1.1rem 0.9rem;
+  background:
+    linear-gradient(90deg, rgba(255, 59, 69, 0.06), transparent 60%), var(--n1) !important;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 0 #000;
+  overflow: visible;
+
+  --color: var(--red-text);
+  --border: var(--line-strong);
+  --bg: var(--n1);
+
+  &[data-callout] {
+    --color: var(--red-text);
+    --border: var(--line-strong);
+    --bg: var(--n1);
+  }
+
+  > .callout-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: fit-content;
+    max-width: calc(100% + 0.4rem);
+    margin: -1.72rem 0 0.55rem -0.62rem;
+    padding: 0.12rem 0.72rem 0.12rem 0.5rem;
+    background: var(--n0);
+    position: relative;
+    z-index: 1;
+    color: var(--white);
+
+    // slanted red tick, like a decal corner
+    &::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 0.34rem;
+      height: 1.1em;
+      background: var(--red);
+      transform: skewX(-16deg);
+    }
+
+    & > .callout-title-inner,
+    & > .callout-title-inner > p {
+      color: var(--white);
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      line-height: 1.5rem;
+    }
+
+    .callout-icon {
+      --icon-size: 15px;
+      background-color: var(--red-text);
+      padding: 0;
+      margin-top: 0.05rem;
+    }
+
+    .fold-callout-icon {
+      --icon-size: 15px;
+      background-color: var(--gray);
+      padding: 0;
+    }
+  }
+
+  > .callout-content {
+    padding: 0 0 0.05rem;
+  }
+}
+
+// Warning / danger family: inverted red decal label + red-tinted panel.
+.callout[data-callout="warning"],
+.callout[data-callout="danger"],
+.callout[data-callout="failure"],
+.callout[data-callout="bug"] {
+  background:
+    linear-gradient(90deg, rgba(216, 30, 44, 0.16), transparent 75%), var(--n1) !important;
+  border-color: rgba(255, 59, 69, 0.5);
+  border-left-color: var(--red);
+
+  > .callout-title {
+    background: var(--red);
+    color: #fff;
+
+    &::before {
+      background: #fff;
+    }
+
+    & > .callout-title-inner,
+    & > .callout-title-inner > p {
+      color: #fff;
+    }
+
+    .callout-icon {
+      background-color: #fff;
+    }
+  }
+}
+
+// Infobox: a data plate (spec sheet for a device / project).
+.callout[data-callout="infobox"] {
+  --callout-icon: none;
+  float: right;
+  clear: right;
+  width: 310px;
+  margin: 0.4rem 0 1rem 1.5rem;
+  padding: 0;
+  background: var(--n1) !important;
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--red);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: 5px 5px 0 0 #000;
+  display: grid;
+
+  > .callout-title {
+    display: none;
+  }
+
+  > .callout-content {
+    display: block;
+    padding: 0 0 0.35rem;
+    overflow: visible;
+  }
+
+  h2,
+  h3 {
+    text-align: center;
+    background: var(--ink);
+    color: var(--white);
+    border-radius: 0;
+    border-bottom: 2px solid var(--red);
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 0.5rem;
+    padding: 0.45rem 0.5rem;
+    font-size: 1.15rem;
+    letter-spacing: 0.05em;
+
+    a[role="anchor"] {
+      display: none;
+    }
+  }
+
+  h3 {
+    font-size: 0.95rem;
+  }
+
+  p {
+    width: 100%;
+    margin: 0.5rem 0 0;
+    padding: 0 0.6rem;
+    box-sizing: border-box;
+    font-size: 0.9rem;
+  }
+
+  img {
+    max-width: calc(100% - 1.2rem);
+    margin: 0.4rem auto 0.6rem;
+    display: block;
+    border-radius: 0;
+  }
+
+  .table-container {
+    margin: 0;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: 0.86rem;
+    border: none;
+    background: transparent;
+  }
+
+  th,
+  td {
+    vertical-align: top;
+    padding: 0.3rem 0.7rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--gray);
+    background: transparent;
+    border-bottom: 1px solid var(--line);
+    line-height: 1.4rem;
+  }
+
+  td {
+    line-height: 1.5rem;
+    background: transparent;
+  }
+
+  tbody tr {
+    background: transparent;
+    &:nth-child(even) {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    &:hover {
+      background: transparent;
+    }
+  }
+
+  td:first-child,
+  td:first-child strong {
+    color: var(--red-text);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+}
+
+@media screen and (max-width: 800px) {
+  .callout[data-callout="infobox"] {
+    float: none;
+    width: 100%;
+    margin: 1.5rem 0;
+  }
+}
+
+// Mermaid diagrams (Pele renderer) ------------------------------------------
+// The bundled Obsidian theme maps its --pele-* palette onto var(--mermaid-*)
+// variables that it then resets, so the SVG falls back to white boxes and dim
+// lines. Drive the palette directly from Nismo tokens instead: carbon boxes,
+// white labels, red arrows and outlines.
+
+:root,
+html .mermaid,
+html .mermaid-diagram,
+html .mermaid-content,
+html svg.pele,
+html #mermaid-container {
+  --pele-bg: var(--n0);
+  --pele-fg: var(--white);
+  --pele-muted: var(--gray);
+  --pele-line: var(--red-text);
+  --pele-surface: #1a1e25;
+  --pele-surface-alt: var(--n3);
+  --pele-border: var(--red-text);
+  --pele-accent: var(--red-text);
+  --pele-critical: var(--red-text);
+  --pele-error: var(--red-text);
+  --pele-font: var(--bodyFont);
+  --pele-font-mono: var(--codeFont);
+  --pele-radius: 2px;
+  --pele-title-weight: 700;
+  --pele-heading-weight: 700;
+  --pele-bold-weight: 600;
+}
+
+.mermaid-diagram {
+  position: relative;
+  margin: 1.5rem 0;
+  padding: 1.2rem 1rem;
+  background: linear-gradient(180deg, rgba(255, 59, 69, 0.06), transparent 9rem), var(--n1);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  box-shadow: 5px 5px 0 0 #000;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.mermaid-diagram .mermaid {
+  display: flex;
+  justify-content: center;
+  background: transparent;
+}
+
+.mermaid-diagram svg.pele,
+#mermaid-container svg.pele {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  font-family: var(--bodyFont);
+
+  .pele-edges {
+    stroke-width: 1.75px;
+    filter: drop-shadow(0 0 2px rgba(255, 59, 69, 0.4));
+  }
+
+  .pele-marker {
+    fill: var(--red-text);
+  }
+
+  .pele-node > rect,
+  .pele-node > polygon,
+  .pele-node > path,
+  .pele-node > circle,
+  .pele-node > ellipse {
+    rx: 2px;
+    stroke-width: 1.5px;
+  }
+
+  .pele-label {
+    fill: var(--white);
+    font-family: var(--bodyFont);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .pele-edge-label rect {
+    fill: var(--n0);
+    stroke: var(--line-strong);
+    stroke-width: 1px;
+  }
+
+  .pele-edge-label text {
+    fill: var(--darkgray);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+}
+
+// Expand-to-fullscreen button on the diagram panel
+.mermaid-diagram > .expand-button {
+  z-index: 2;
+  background: var(--n0);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  color: var(--red-text);
+  transition:
+    background-color var(--ease),
+    border-color var(--ease);
+
+  > svg {
+    fill: var(--red-text);
+    filter: none;
+  }
+
+  &:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+
+    > svg {
+      fill: #fff;
+    }
+  }
+}
+
+// Fullscreen Mermaid modal
+#mermaid-container {
+  background: rgba(5, 5, 6, 0.82);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+#mermaid-container > #mermaid-space {
+  background-color: var(--n1);
+  background-image:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, rgba(255, 59, 69, 0.08), transparent 14rem);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+  box-shadow: 8px 8px 0 0 #000;
+
+  > .mermaid-content {
+    box-sizing: border-box;
+    padding: 1rem;
+
+    pre {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+  }
+
+  > .mermaid-controls {
+    background: var(--n0);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    box-shadow: 3px 3px 0 0 #000;
+
+    .mermaid-control-button {
+      background: var(--n1);
+      border: 1px solid var(--line-strong);
+      border-radius: 0;
+      color: var(--red-text);
+      font-family: var(--mono);
+
+      &:hover {
+        background: var(--red);
+        border-color: var(--red);
+        color: #fff;
+      }
+    }
+  }
+}
+
+// Compact inside hover popovers
+.popover .mermaid-diagram {
+  margin: 0.75rem 0;
+  padding: 0.6rem;
+  box-shadow: none;
+}
+
+// Horizontal rule: centered slanted tri-colour livery bars.
+.markdown-preview-view hr,
+.el-hr > hr {
+  width: 100%;
+  height: 8px;
+  margin: 2.75rem auto;
+  border: none;
+  background-color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--red) 0 40%,
+    var(--white) 40% 62%,
+    var(--line-strong) 62% 100%
+  );
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11rem 8px;
+  transform: skewX(-26deg);
+  opacity: 1;
+}
+
+// Raw-HTML divider available to notes: <div class="nismo-divider"></div>
+.nismo-divider {
+  height: 8px;
+  width: 11rem;
+  max-width: 70%;
+  margin: 2.5rem auto;
+  background: linear-gradient(
+    90deg,
+    var(--red) 0 40%,
+    var(--white) 40% 62%,
+    var(--line-strong) 62% 100%
+  );
+  transform: skewX(-26deg);
+}
+
+.page-sparkle-divider {
+  text-align: center;
+  color: var(--gray);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  margin: 2rem 0;
+}
+
+.transclude {
+  border-left: 2px solid var(--red);
+  background: var(--n1);
+  padding: 0.4rem 1rem 0.4rem 1rem;
+  margin: 1.4rem 0;
+  border-radius: 0;
+}
+
+/* 5. Page chrome =========================================================== */
+
+// --- Page header -----------------------------------------------------------
+
+.breadcrumb-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.85rem;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+
+  .breadcrumb-element {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+
+    a {
+      color: var(--gray);
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      border: none;
+      padding: 0;
+      background: transparent;
+
+      &:hover {
+        color: var(--red-text);
+      }
+    }
+
+    p {
+      color: var(--red);
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      margin: 0 0 0 0.1rem;
+      line-height: 1;
+    }
+  }
+}
+
+.content-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.55rem;
+  margin: 0.9rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--gray);
+
+  &::before {
+    content: "MODIFIED //";
+    color: var(--red-text);
+    font-weight: 600;
+  }
+
+  time,
+  span {
+    color: var(--gray);
+  }
+
+  &[show-comma="true"] > :not(:last-child) {
+    margin-right: 0;
+
+    &::after {
+      content: " //";
+      color: var(--red);
+      margin-left: 0.55rem;
+    }
+  }
+}
+
+// Note properties: mono spec strip.
+.note-properties {
+  margin: 1rem 0 1.4rem;
+  padding: 0;
+  background: var(--n1);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 0 #000;
+  font-size: 0.84rem;
+
+  .note-properties-header {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--gray);
+
+    .note-properties-title {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      color: var(--gray);
+    }
+
+    .note-properties-count {
+      flex: 0 0 auto;
+      margin-left: 0.1rem;
+      color: var(--red-text);
+    }
+
+    .collapse-indicator {
+      color: var(--red-text);
+    }
+  }
+
+  &[open] > .note-properties-header {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .metadata-content {
+    padding: 0.35rem 0.75rem 0.5rem;
+  }
+
+  .note-properties-row {
+    padding: 0.35rem 0;
+    border-top: 1px dashed var(--line);
+    gap: 0.75rem;
+
+    &:first-child {
+      border-top: none;
+    }
+  }
+
+  .note-properties-key,
+  .metadata-property-key {
+    flex: 0 0 9.5rem;
+    box-sizing: border-box;
+    padding: 0.35rem 0;
+    gap: 0.4rem;
+    white-space: nowrap;
+    word-break: normal;
+  }
+
+  .note-properties-key,
+  .metadata-property-key,
+  .metadata-property-key-input,
+  .note-properties-key-input {
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--gray);
+    fill: var(--gray);
+  }
+
+  .note-properties-key-input,
+  .metadata-property-key-input {
+    padding: 0;
+    border: none;
+    background: transparent;
+    width: auto;
+  }
+
+  .note-properties-value,
+  .metadata-property-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.35rem 0;
+  }
+
+  .metadata-property-value,
+  .note-properties-text,
+  .metadata-input-longtext {
+    color: var(--darkgray);
+    font-size: 0.86rem;
+  }
+
+  .multi-select-pill {
+    background: rgba(255, 59, 69, 0.1);
+    border: 1px solid rgba(255, 59, 69, 0.42);
+    border-radius: 0;
+    padding: 0.06rem 0.45rem;
+    line-height: 1.45;
+    align-items: center;
+
+    a.tag-link,
+    .note-properties-tag {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: var(--red-text);
+      font-family: var(--mono);
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+
+      &::before {
+        color: var(--red-text);
+      }
+
+      &:hover {
+        color: #fff;
+        background: transparent;
+      }
+    }
+  }
+}
+
+// --- Folder / tag listing plates -------------------------------------------
+// Folder pages render their entries as plain white headings by default; turn
+// each row into a livery plate with an unmistakable hover state.
+
+.page-listing {
+  margin-top: 1.25rem;
+
+  > p:first-child {
+    margin-bottom: 0.85rem;
+    color: var(--gray);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+
+  ul.section-ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0.85rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li.section-li {
+    margin: 0;
+  }
+
+  li.section-li > .section {
+    position: relative;
+    display: grid;
+    grid-template-columns: 8.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0 1rem;
+    padding: 0.75rem 2.75rem 0.75rem 1.05rem;
+    background: linear-gradient(90deg, rgba(255, 59, 69, 0.05), transparent 55%), var(--n1);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line-strong);
+    border-radius: 2px;
+    box-shadow: 4px 4px 0 0 #000;
+    transition:
+      transform var(--ease),
+      box-shadow var(--ease),
+      border-color var(--ease),
+      background var(--ease);
+
+    // arrow cue on the right
+    &::after {
+      content: "\2192";
+      position: absolute;
+      top: 50%;
+      right: 1.05rem;
+      transform: translateY(-50%);
+      color: var(--gray);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      opacity: 0.55;
+      pointer-events: none;
+      transition:
+        color var(--ease),
+        transform var(--ease),
+        opacity var(--ease);
+    }
+
+    .meta {
+      margin: 0;
+      opacity: 1;
+      color: var(--gray);
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      line-height: 1.4rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+
+      time {
+        color: inherit;
+      }
+    }
+
+    .desc {
+      min-width: 0;
+
+      h2,
+      h3 {
+        margin: 0;
+        font-size: 1.7rem;
+        line-height: 1.05;
+
+        a {
+          display: inline-block;
+          padding: 0;
+          background: transparent;
+          border: none;
+          color: var(--white);
+          font-family: var(--headerFont);
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+          transition: color var(--ease);
+
+          // stretch the link over the whole plate
+          &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+          }
+        }
+      }
+    }
+
+    // Hover: red headline + red wash + red edge + lift with hard red shadow
+    &:hover {
+      transform: translate(-2px, -2px);
+      border-color: var(--red);
+      border-left-color: var(--red);
+      background:
+        linear-gradient(90deg, rgba(255, 59, 69, 0.18), rgba(255, 59, 69, 0.05) 62%, transparent),
+        var(--n1);
+      box-shadow: 7px 6px 0 0 var(--red);
+
+      .desc h2 a,
+      .desc h3 a {
+        color: var(--red-text);
+      }
+
+      .meta {
+        color: var(--darkgray);
+      }
+
+      &::after {
+        color: var(--red-text);
+        opacity: 1;
+        transform: translate(3px, -50%);
+      }
+    }
+  }
+}
+
+// Compact listing inside hover previews
+.popover .page-listing {
+  margin-top: 0.5rem;
+
+  li.section-li > .section {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+    padding: 0.45rem 0.65rem;
+    box-shadow: none;
+
+    .desc h2,
+    .desc h3 {
+      font-size: 1.05rem;
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+// --- Left sidebar card -----------------------------------------------------
+
+.page > #quartz-body .sidebar {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+.page > #quartz-body .sidebar.left {
+  @media all and not ($mobile) {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    height: calc(100vh - 2rem);
+    margin: 0.5rem 1.1rem 1rem 0.6rem;
+    padding: 1.1rem 1rem 0.8rem;
+    background: var(--n1);
+    border: 2px solid var(--line);
+    border-radius: 2px;
+    box-shadow: 8px 6px 0 0 #000;
+    align-content: flex-start;
+    transition:
+      border-color var(--ease),
+      box-shadow var(--ease),
+      transform var(--ease);
+
+    // livery decal clipped into the top-right corner
+    &::before {
+      content: "";
+      position: absolute;
+      top: -2px;
+      right: 0;
+      width: 5.6rem;
+      height: 7px;
+      background: linear-gradient(90deg, var(--white) 0 20%, var(--red) 20% 100%);
+      transform: skewX(-34deg);
+      transform-origin: top right;
+      pointer-events: none;
+    }
+
+    &:hover {
+      border-color: var(--red);
+      box-shadow: 10px 8px 0 0 var(--red);
+      transform: translate(-2px, -2px);
+    }
+  }
+}
+
+// Page title: race-number badge
+.page-title {
+  margin: 0;
+  font-family: var(--headerFont);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--headerFont);
+    font-weight: 800;
+    font-size: 1.75rem;
+    line-height: 1;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--white);
+    background: transparent;
+    border: none;
+    padding: 0;
+    transition: color var(--ease);
+
+    &::before {
+      content: "";
+      width: 0.45rem;
+      height: 1.05em;
+      background: var(--red);
+      transform: skewX(-16deg);
+      flex: 0 0 auto;
+    }
+
+    &:hover {
+      color: var(--red-text);
+      background: transparent;
+    }
+  }
+}
+
+// Toolbar: square carbon controls
+.search > .search-button {
+  height: 2rem;
+  padding: 0 0.5rem;
+  background: var(--n0);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  transition:
+    border-color var(--ease),
+    background-color var(--ease);
+
+  & > p {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--gray);
+  }
+
+  svg {
+    width: 15px;
+    min-width: 15px;
+    margin: 0 0.4rem 0 0.45rem;
+
+    .search-path {
+      stroke: var(--gray);
+      stroke-width: 2px;
+    }
+  }
+
+  &:hover {
+    border-color: var(--red);
+    background: var(--n2);
+
+    & > p {
+      color: var(--white);
+    }
+
+    svg .search-path {
+      stroke: var(--red-text);
+    }
+  }
+}
+
+.readermode {
+  width: 2rem;
+  height: 2rem;
+  margin-left: 0.25rem;
+  border: 1px solid var(--line);
+  background: var(--n0);
+  border-radius: 0;
+  transition:
+    border-color var(--ease),
+    background-color var(--ease);
+
+  svg {
+    width: 16px;
+    height: 16px;
+    top: calc(50% - 8px);
+    left: calc(50% - 8px);
+    fill: var(--gray);
+    stroke: var(--gray);
+  }
+
+  &:hover {
+    border-color: var(--red);
+    background: var(--n2);
+
+    svg {
+      fill: var(--red-text);
+      stroke: var(--red-text);
+    }
+  }
+}
+
+// --- Explorer --------------------------------------------------------------
+
+.explorer {
+  button.desktop-explorer,
+  button.mobile-explorer {
+    color: var(--white);
+  }
+
+  button.title-button {
+    width: 100%;
+    padding: 0.15rem 0 0.35rem;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    gap: 0.4rem;
+
+    h2 {
+      font-family: var(--headerFont);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--white);
+    }
+
+    svg.fold {
+      color: var(--red-text);
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover h2 {
+      color: var(--red-text);
+    }
+  }
+
+  .explorer-ul {
+    scrollbar-width: thin;
+    padding-top: 0.15rem;
+  }
+
+  // The bundled Obsidian theme sets explorer rows to white with broad
+  // `body:not(.qt-0) .tree-item-self...:hover` rules, so idle / hover / active
+  // colours need explicit, specific declarations here.
+  .explorer-content {
+    .nav-file-title,
+    .nav-folder-title,
+    .folder-container,
+    .tree-item-inner,
+    .folder-title {
+      font-family: var(--bodyFont);
+      font-size: 0.9rem;
+      border-radius: 0;
+      transition:
+        color var(--ease),
+        background-color var(--ease),
+        border-color var(--ease);
+    }
+
+    // Idle entries: soft steel gray, clearly dimmer than the white active page.
+    .nav-file-title,
+    .nav-file-title .tree-item-inner,
+    .folder-container .folder-title,
+    .folder-container a.folder-button,
+    .folder-container button.folder-button {
+      color: var(--nav-idle) !important;
+    }
+
+    .nav-file-title,
+    .folder-container {
+      position: relative;
+      padding-top: 0.16rem;
+      padding-bottom: 0.16rem;
+      border-left: 2px solid transparent;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .folder-container a.folder-button,
+    .folder-container button.folder-button {
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    // Hover: red text + stronger red wash + red leading edge.
+    .nav-file-title:hover,
+    .folder-container:hover {
+      background: rgba(255, 59, 69, 0.16) !important;
+      border-left-color: var(--red) !important;
+      color: var(--red-text) !important;
+
+      .tree-item-inner,
+      .folder-title,
+      a.folder-button {
+        color: var(--red-text) !important;
+      }
+    }
+
+    .nav-file-title:hover .folder-icon,
+    .folder-container:hover .folder-icon {
+      color: var(--red-hot) !important;
+      svg {
+        stroke: var(--red-hot);
+      }
+    }
+
+    // Active page: white bold on a red wash — stays white on hover.
+    .nav-file-title.active,
+    .nav-file-title.is-active,
+    .nav-file-title[aria-current="page"] {
+      color: var(--white) !important;
+      background: rgba(255, 59, 69, 0.18) !important;
+      border-left-color: var(--red) !important;
+
+      .tree-item-inner,
+      .folder-title {
+        color: var(--white) !important;
+        font-weight: 600;
+      }
+    }
+
+    .nav-file-title.active:hover,
+    .nav-file-title.is-active:hover {
+      .tree-item-inner {
+        color: var(--white) !important;
+      }
+    }
+  }
+
+  .folder-icon {
+    color: var(--red-text);
+    svg {
+      stroke: var(--red-text);
+    }
+
+    &:hover {
+      color: var(--red-hot);
+    }
+  }
+
+  .folder-title {
+    text-transform: none;
+  }
+}
+
+// Mobile explorer drawer: opaque carbon panel with a red leading edge.
+@media all and ($mobile) {
+  .explorer .explorer-content {
+    background-color: var(--n1) !important;
+    background-image:
+      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 8px),
+      linear-gradient(180deg, rgba(255, 59, 69, 0.1), transparent 14rem) !important;
+    border-right: 3px solid var(--red);
+    box-shadow: 8px 0 0 0 #000;
+  }
+
+  .explorer .mobile-explorer {
+    color: var(--red-text);
+
+    .lucide-menu {
+      stroke: var(--red-text);
+    }
+  }
+}
+
+// --- Right rail: matching carbon panels ------------------------------------
+
+.page > #quartz-body .sidebar.right {
+  @media all and ($desktop) {
+    gap: 0.9rem;
+    padding: 6.4rem 1rem 1.5rem 0.9rem;
+
+    & > * {
+      box-sizing: border-box;
+      background: var(--n1);
+      border: 1px solid var(--line);
+      border-left: 2px solid var(--red);
+      border-radius: 2px;
+      padding: 0.7rem 0.8rem;
+      box-shadow: 4px 4px 0 0 #000;
+    }
+
+    & > .graph {
+      & > h3 {
+        font-family: var(--headerFont);
+        font-size: 1.05rem;
+        letter-spacing: 0.1em;
+        margin-bottom: 0.4rem;
+      }
+
+      & > .graph-outer {
+        border: 1px solid var(--line);
+        border-radius: 0;
+        background: var(--n0);
+        height: 210px;
+
+        .global-graph-icon {
+          color: var(--red-text);
+          border-radius: 0;
+          opacity: 0.9;
+
+          &:hover {
+            background: var(--n2);
+          }
+        }
+      }
+    }
+
+    & > .toc {
+      button.toc-header h3 {
+        font-family: var(--headerFont);
+        font-size: 1.05rem;
+        letter-spacing: 0.1em;
+        color: var(--white);
+      }
+
+      button.toc-header .fold {
+        color: var(--red-text);
+      }
+
+      ul.toc-content {
+        margin: 0.55rem 0 0;
+        padding: 0 0 0 0.15rem;
+        list-style: none;
+        font-size: 0.84rem;
+
+        li {
+          border-left: 2px solid transparent;
+          padding-left: 0.5rem;
+          line-height: 1.55rem;
+
+          &.depth-1 {
+            padding-left: 1.1rem;
+          }
+
+          a {
+            color: var(--gray);
+            border: none;
+            background: transparent;
+            padding: 0;
+
+            &:hover,
+            &.active {
+              color: var(--white);
+            }
+          }
+
+          &:has(> a.active),
+          &:has(> a:hover) {
+            border-left-color: var(--red);
+          }
+        }
+      }
+    }
+
+    & > .backlinks {
+      & > h3 {
+        font-family: var(--headerFont);
+        font-size: 1.05rem;
+        letter-spacing: 0.1em;
+        color: var(--white);
+        margin-bottom: 0.35rem;
+      }
+
+      a {
+        color: var(--red-text);
+        background: transparent;
+
+        &:hover {
+          color: var(--white);
+          background: var(--red);
+        }
+      }
+    }
+  }
+}
+
+// --- Search overlay --------------------------------------------------------
+// The search preview pane is disabled in quartz.config.yaml (enablePreview:
+// false): one roomy column of results instead of results + preview squeezed
+// into a split box.
+
+.search > .search-container {
+  display: none;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  background: rgba(5, 5, 6, 0.78);
+  backdrop-filter: blur(5px);
+}
+
+.search > .search-container.active {
+  display: block;
+}
+
+// Quartz's bundled Obsidian theme lays .search-space out as an absolutely
+// positioned flex row; restore a plain centred grid column for the results.
+.search > .search-container > .search-space {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "input"
+    "results";
+  position: relative;
+  inset: auto;
+  gap: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  width: min(48rem, 100%);
+  margin: 10vh auto 0;
+  padding: 0;
+}
+
+.search .search-space > .search-prompt {
+  display: contents;
+  flex: none;
+  width: auto;
+}
+
+.search > .search-container > .search-space > .search-prompt > input {
+  background: var(--n1);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 1rem;
+  line-height: 1.4;
+  height: auto;
+  min-height: 3.2rem;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 0.9rem;
+  box-shadow: 6px 6px 0 0 #000;
+  caret-color: var(--red-text);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
+
+  &::placeholder {
+    color: var(--gray);
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--red);
+    box-shadow: 6px 6px 0 0 var(--red);
+  }
+}
+
+.search > .search-container > .search-space > .search-prompt > .search-layout {
+  background: var(--n1);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--red);
+  border-radius: 0;
+  box-shadow: 6px 6px 0 0 #000;
+  height: auto;
+  max-height: min(58vh, 34rem);
+}
+
+// If the inline preview is ever re-enabled, never let the popover hover
+// animation (dropin) hide it while the pointer is over it.
+.search .search-preview,
+.search .search-preview:hover,
+.search .search-preview.active-popover {
+  animation: none !important;
+  visibility: visible;
+  opacity: 1;
+  transition: none;
+}
+
+.search .search-layout > .results-container {
+  padding: 0.2rem 0;
+}
+
+.search .search-layout > .results-container .result-card {
+  display: block;
+  padding: 0.95rem 1.2rem 0.95rem 1.05rem;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+  color: var(--white);
+  font-family: var(--bodyFont);
+  transition:
+    background-color var(--ease),
+    border-color var(--ease);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover,
+  &:focus,
+  &.focus,
+  &.is-selected,
+  &[aria-selected="true"] {
+    background: rgba(255, 59, 69, 0.1);
+    border-left-color: var(--red);
+  }
+
+  & > h3 {
+    margin: 0 0 0.35rem;
+    color: var(--red-text);
+    font-family: var(--headerFont);
+    font-size: 1.32rem;
+    font-weight: 700;
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  & > p,
+  .card-description,
+  .meta {
+    margin: 0.35rem 0 0;
+    color: var(--darkgray);
+    font-size: 0.86rem;
+    line-height: 1.45rem;
+  }
+
+  & > ul.tags {
+    margin-top: 0.55rem;
+    margin-bottom: 0;
+    padding: 0;
+    list-style: none;
+
+    & > li {
+      display: inline-block;
+      margin-right: 0.3rem;
+
+      & > p {
+        display: inline-block;
+        margin: 0;
+        padding: 0.1rem 0.42rem;
+        background: rgba(255, 59, 69, 0.1);
+        border: 1px solid rgba(255, 59, 69, 0.42);
+        border-radius: 0;
+        color: var(--red-text);
+        font-family: var(--mono);
+        font-size: 0.62rem;
+        font-weight: 600;
+        line-height: 1.35rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      & > p.match-tag {
+        background: var(--red);
+        border-color: var(--red);
+        color: #fff;
+      }
+    }
+  }
+}
+
+// "No results." card
+.search .search-layout > .results-container .result-card.no-match {
+  cursor: default;
+
+  &:hover {
+    background: transparent;
+    border-left-color: transparent;
+  }
+
+  & > h3 {
+    color: var(--gray);
+  }
+}
+
+.search .search-layout .highlight {
+  background: rgba(255, 59, 69, 0.35);
+  color: #fff;
+  border-radius: 0;
+}
+
+// Autocomplete tag suggestions (# query)
+.search .search-prompt > .tag-suggestions {
+  background: var(--n1);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--red);
+  border-radius: 0;
+  box-shadow: 5px 5px 0 0 #000;
+}
+
+.search .search-prompt > .tag-suggestions > .tag-suggestion-item {
+  color: var(--darkgray);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+
+  &:hover,
+  &.active {
+    background: rgba(255, 59, 69, 0.1);
+    color: var(--red-text);
+  }
+}
+
+// --- Hover link previews: frosted carbon glass -----------------------------
+// The inner panel is translucent with a blur, so the page shows through as a
+// soft glow instead of a solid opaque black slab.
+
+.popover.hover-popover {
+  padding: 0.75rem;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+
+  & > .popover-inner {
+    width: 30rem;
+    max-width: min(30rem, 80vw);
+    max-height: 20rem;
+    padding: 0.9rem 1.05rem 1rem !important;
+    background: linear-gradient(140deg, rgba(24, 27, 33, 0.78), rgba(10, 11, 13, 0.64)) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    backdrop-filter: blur(16px) saturate(130%);
+    border: 1px solid rgba(255, 59, 69, 0.42) !important;
+    border-left: 3px solid var(--red) !important;
+    border-radius: 2px !important;
+    box-shadow:
+      5px 5px 0 0 rgba(0, 0, 0, 0.5),
+      0 18px 45px rgba(0, 0, 0, 0.35) !important;
+    color: var(--darkgray);
+    scrollbar-width: thin;
+
+    // Barely-there carbon hatch so the glass still reads as a Nismo panel.
+    background-image:
+      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 8px),
+      linear-gradient(140deg, rgba(24, 27, 33, 0.78), rgba(10, 11, 13, 0.64)) !important;
+  }
+
+  .page-header {
+    margin: 0;
+  }
+
+  .breadcrumb-container {
+    margin-bottom: 0.45rem;
+  }
+
+  .article-title {
+    display: block;
+    font-size: 1.85rem;
+    padding-left: 0.65rem;
+    margin-bottom: 0.3rem;
+
+    &::before {
+      width: 0.32rem;
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .content-meta,
+  .note-properties {
+    display: none;
+  }
+
+  .markdown-preview-view {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font-size: 0.85rem;
+
+    h2 {
+      font-size: 1.28rem;
+      margin-top: 1.3rem;
+      margin-bottom: 0.55rem;
+      padding-left: 0.7rem;
+      padding-bottom: 0.3rem;
+
+      &::before {
+        width: 0.32rem;
+      }
+
+      &::after {
+        display: none;
+      }
+    }
+
+    h3 {
+      font-size: 1.02rem;
+      margin-top: 1rem;
+      padding-left: 0.6rem;
+    }
+
+    p,
+    li {
+      line-height: 1.45rem;
+    }
+
+    p {
+      margin: 0.5rem 0;
+    }
+
+    blockquote {
+      margin: 0.8rem 0 0.8rem 1.6rem;
+      padding: 0.5rem 0.7rem;
+      box-shadow: none;
+
+      &::before {
+        font-size: 3rem;
+        left: -1.1rem;
+      }
+    }
+
+    pre {
+      margin: 0.75rem 0;
+      box-shadow: none;
+    }
+
+    .callout {
+      margin: 1rem 0;
+      padding: 0.6rem 0.75rem;
+      box-shadow: none;
+    }
+
+    .callout > .callout-title {
+      margin-top: -1.35rem;
+      margin-bottom: 0.35rem;
+    }
+  }
+}
+
+// --- Footer ----------------------------------------------------------------
+
+footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+
+  p,
+  a,
+  li {
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--gray);
+  }
+
+  a {
+    border: none;
+    background: transparent;
+
+    &:hover {
+      color: var(--red-text);
+      background: transparent;
+    }
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    list-style: none;
+    padding: 0;
+    margin: 0.45rem 0 0;
+  }
+}
+
+// --- Reader mode -----------------------------------------------------------
+
+html[reader-mode="on"] {
+  body {
+    background-image: none;
+  }
+}
+
+/* 6. Home page livery ("/") ================================================= */
+
+body[data-slug="index"] {
+  // no right rail on the home page: let the center column take that space
+  .page > #quartz-body {
+    @media all and ($desktop) {
+      grid-template-columns: #{$sidePanelWidth} minmax(0, 1fr);
+      grid-template-areas:
+        "grid-sidebar-left grid-header"
+        "grid-sidebar-left grid-center"
+        "grid-sidebar-left grid-footer";
+    }
+  }
+
+  .page > #quartz-body .sidebar.right {
+    display: none;
+  }
+
+  .center {
+    max-width: 100%;
+  }
+
+  .markdown-preview-view {
+    max-width: min(1040px, 100%);
+    margin-left: auto;
+    margin-right: auto;
+    padding-top: 0.25rem;
+  }
+
+  article {
+    font-size: 1.02rem;
+  }
+}
+
+// Hero block
+.nismo-hero {
+  position: relative;
+  margin: 0.5rem 0 3rem;
+  padding: 0 0 0.25rem;
+
+  .nismo-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--gray);
+
+    // slanted red plate behind the "BUILD SHEET" tag
+    & > span,
+    &::before {
+      content: "";
+      display: inline-block;
+      color: #fff;
+      background: var(--red);
+      padding: 0.22rem 0.65rem 0.22rem 0.55rem;
+      transform: skewX(-14deg);
+      letter-spacing: 0.16em;
+    }
+
+    & > span {
+      display: inline-block;
+    }
+  }
+
+  .nismo-hero-title {
+    margin: 0;
+    font-family: var(--headerFont);
+    font-weight: 800;
+    font-size: clamp(3.4rem, 9vw, 6.4rem);
+    line-height: 0.86;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    color: var(--white);
+
+    em {
+      font-style: italic;
+      font-weight: 800;
+      color: var(--red-text);
+    }
+
+    // slanted splitter ruler under the title
+    &::after {
+      content: "";
+      display: block;
+      width: 13rem;
+      height: 8px;
+      margin-top: 1.25rem;
+      background: linear-gradient(
+        90deg,
+        var(--red) 0 46%,
+        var(--white) 46% 64%,
+        var(--line-strong) 64% 100%
+      );
+      transform: skewX(-26deg);
+    }
+  }
+
+  .nismo-hero-lede {
+    max-width: 44rem;
+    margin: 1.35rem 0 0;
+    font-size: 1.06rem;
+    line-height: 1.7rem;
+    color: var(--darkgray);
+  }
+}
+
+// Start-here section label
+.nismo-section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0 0 1.1rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--gray);
+
+  span {
+    color: var(--red-text);
+  }
+
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--line-strong), transparent);
+  }
+}
+
+// Start-here livery plates
+.nismo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 2.6rem;
+}
+
+.nismo-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.95rem 1rem 0.9rem;
+  background: var(--n1) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-left: 3px solid var(--red) !important;
+  border-radius: 2px !important;
+  box-shadow: 5px 5px 0 0 #000;
+  color: var(--darkgray) !important;
+  font-weight: 400 !important;
+  text-decoration: none !important;
+  transition:
+    transform var(--ease),
+    box-shadow var(--ease),
+    border-color var(--ease),
+    background-color var(--ease);
+
+  .nismo-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .nismo-card-num {
+    display: inline-block;
+    padding: 0.08rem 0.5rem 0.08rem 0.42rem;
+    background: var(--red);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    transform: skewX(-14deg);
+  }
+
+  .nismo-card-arrow {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--gray);
+    transition:
+      color var(--ease),
+      transform var(--ease);
+  }
+
+  .nismo-card-title {
+    font-family: var(--headerFont);
+    font-weight: 700;
+    font-size: 1.42rem;
+    line-height: 1.05;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--white);
+  }
+
+  .nismo-card-desc {
+    font-size: 0.85rem;
+    line-height: 1.35rem;
+    color: var(--gray);
+  }
+
+  &:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 7px 0 0 var(--red);
+    border-color: var(--red) !important;
+    background: var(--n2) !important;
+    color: var(--darkgray) !important;
+
+    .nismo-card-title {
+      color: var(--white);
+    }
+
+    .nismo-card-arrow {
+      color: var(--red-text);
+      transform: translateX(3px);
+    }
+  }
+}
+
+// Bottom spec readout (uses <pre class="poetry"> like jzhao's landing page)
+.poetry {
+  background: var(--n0);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+  padding: 0.75rem 0.95rem;
+  margin: 2rem 0 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  line-height: 1.55rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--gray);
+  white-space: pre-wrap;
+}
+
+body[data-slug="index"] {
+  // The home callout reads as a livery decal strip.
+  .callout {
+    margin-top: 2.2rem;
+    margin-bottom: 2rem;
+    box-shadow: 5px 5px 0 0 var(--red);
+  }
+}
+
+/* 7. Motion ================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  body::after {
+    display: none;
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* 8. Responsive tweaks ===================================================== */
+
+@media all and ($mobile) {
+  body::before {
+    height: 3px;
+  }
+
+  .page-title a {
+    font-size: 1.45rem;
+  }
+
+  .article-title {
+    padding-left: 0.85rem;
+  }
+
+  .markdown-preview-view blockquote {
+    margin-left: 2rem;
+    padding-left: 0.95rem;
+
+    &::before {
+      font-size: 3.8rem;
+      left: -1.15rem;
+    }
+  }
+
+  .markdown-preview-view h2 {
+    font-size: 1.65rem;
+  }
+
+  .callout {
+    > .callout-title {
+      max-width: 100%;
+      margin-left: -0.55rem;
+    }
+  }
+
+  .nismo-hero .nismo-hero-title {
+    font-size: clamp(2.8rem, 15vw, 4.4rem);
+  }
+
+  .page-listing li.section-li > .section {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+    padding: 0.65rem 2.4rem 0.65rem 0.9rem;
+
+    .desc h2,
+    .desc h3 {
+      font-size: 1.35rem;
+    }
+  }
+}
