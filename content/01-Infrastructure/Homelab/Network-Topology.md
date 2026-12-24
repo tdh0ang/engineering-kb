@@ -46,4 +46,4 @@ Another thing required for the VPN to work is [DuckDNS](https://www.duckdns.org/
 **Port Forwarding**
 Me not having anything exposed to the internet was only the half-truth, but either way this is needed for PiVPN/Wireguard in order to work since we have to connect to the VPN server from outside. This is done via the router and should be quite easy to do. 
 
-![[rpi3-vpn.jpg]]
+![[rpi3-vpn.jpg|476]]

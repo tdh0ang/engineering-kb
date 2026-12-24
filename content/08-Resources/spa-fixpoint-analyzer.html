@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SPA Fixpoint Visualizer</title>
+<style>
+  :root {
+    --bg: #fafaf8; --panel: #ffffff; --line: #d9d9d4; --text: #222; --muted: #888;
+    --accent: #2b6cb0; --changed: #d6f5d6; --changed-strong: #1f7a1f; --proc: #e8890c;
+    --wl: #2b6cb0; --cond: #fff6e0; --stmt: #eef3fb; --entry: #eee;
+    --mono: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel);
+    display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header label { display: inline-flex; align-items: center; gap: 4px; }
+  header .grp { display: inline-flex; align-items: center; gap: 6px; }
+  select, input, button { font: inherit; }
+  input[type=number] { width: 4em; }
+  button { padding: 3px 10px; border: 1px solid #aab; border-radius: 4px; background: #f4f5f8; cursor: pointer; }
+  button:hover:not(:disabled) { background: #e6e9f2; }
+  button.primary { background: var(--accent); color: white; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #245a94; }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { font-size: 13px; color: #444; }
+  #status.done { color: var(--changed-strong); font-weight: 600; }
+  #status.warn { color: #b45309; font-weight: 600; }
+  #status.err  { color: #c00; font-weight: 600; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #left { width: 38%; min-width: 200px; display: flex; flex-direction: column; background: var(--panel); }
+  #splitter { width: 6px; cursor: col-resize; background: var(--line); flex: none; }
+  #splitter:hover { background: #b8c4d8; }
+  #right { flex: 1; min-width: 200px; display: flex; flex-direction: column; background: var(--panel); }
+  details#srcbox { border-bottom: 1px solid var(--line); padding: 4px 8px; }
+  details#srcbox summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  #src { width: 100%; height: 220px; font-family: var(--mono); font-size: 13px; margin-top: 4px; resize: vertical; tab-size: 2; }
+  .srcbar { display: flex; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; color: var(--muted); }
+  .cfgbar { display: flex; gap: 6px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .cfgbar button { padding: 0 8px; }
+  .legend { display: inline-flex; gap: 10px; margin-left: auto; }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; border-radius: 2px; }
+  .legend .lg-ch::before { background: var(--changed); border: 1px solid var(--changed-strong); }
+  .legend .lg-pr::before { border: 2.5px solid var(--proc); }
+  .legend .lg-wl::before { border: 2px dashed var(--wl); }
+  #cfgwrap { flex: 1; overflow: auto; }
+  svg text { font-family: var(--mono); font-size: 13px; }
+  .node rect { stroke: #667; stroke-width: 1.2; }
+  .node.k-cond rect { fill: var(--cond); }
+  .node.k-stmt rect { fill: var(--stmt); }
+  .node.k-entry rect { fill: var(--entry); }
+  .node.k-assert rect { fill: #f3ebfb; stroke: #8a5cc2; }
+  .node.k-call rect { fill: #e6f4f1; stroke: #2c7a6b; }
+  .edge.special { stroke-dasharray: 4 3; stroke: #999; }
+  .edge.call { stroke: #2b6cb0; stroke-width: 1.6; }
+  .edge.ret { stroke: #c05621; stroke-width: 1.6; }
+  .funlabel { font-family: -apple-system, Helvetica, sans-serif; font-size: 13px; font-weight: bold; fill: #555; }
+  .funbox { fill: none; stroke: #ddd; stroke-dasharray: 3 3; }
+  td .ctx { color: #6b46c1; font-weight: bold; }
+  td .unreach { color: #aaa; font-style: italic; }
+  tr.opsrow td { color: #7a4b00; font-size: 0.85em; white-space: normal; }
+  #cmp table { font-size: 12px; margin-top: 4px; }
+  #cmp td, #cmp th { position: static; padding: 2px 8px; text-align: right; cursor: default; }
+  #cmp td:first-child, #cmp th:first-child { text-align: left; }
+  #cmp tr.best td { background: #eef9ee; }
+  .node .vname { fill: var(--accent); font-weight: bold; }
+  .node { cursor: pointer; }
+  .node.changed rect { fill: var(--changed); stroke: var(--changed-strong); stroke-width: 2; }
+  .node.inwl rect { stroke: var(--wl); stroke-dasharray: 5 3; stroke-width: 2; }
+  .node.proc rect { stroke: var(--proc); stroke-width: 3.5; stroke-dasharray: none; }
+  .node.hover rect { filter: drop-shadow(0 0 4px #e8890c); }
+  .node.dep rect { filter: drop-shadow(0 0 3px #2b6cb0); }
+  .edge { fill: none; stroke: #556; stroke-width: 1.3; }
+  .elabel { font-size: 10px; fill: #889; font-family: -apple-system, Helvetica, sans-serif; }
+  details#infobox { border-bottom: 1px solid var(--line); padding: 4px 8px 4px 10px; max-height: 35%; overflow: auto; flex: none; }
+  details#infobox summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  #info { padding: 4px 0 2px; font-size: 13px; line-height: 1.45; }
+  #info code, #info .m { font-family: var(--mono); font-size: 12.5px; }
+  #info .muted { color: var(--muted); }
+  #tablewrap { flex: 1; overflow: auto; position: relative; }
+  table { border-collapse: separate; border-spacing: 0; font-family: var(--mono); font-size: calc(12.5px * var(--tz, 1)); }
+  th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0.24em 0.56em; vertical-align: top; white-space: nowrap; background: var(--panel); }
+  thead th { position: sticky; top: 0; z-index: 2; background: #f0f2f6; text-align: center; cursor: pointer; }
+  thead tr.sub th { font-weight: normal; font-size: 0.88em; color: #555; }
+  thead tr:first-child th { height: 1.9em; }
+  th.rowlabel, td.rowlabel { position: sticky; left: 0; z-index: 1; background: #f7f7f4; font-weight: bold; text-align: left; cursor: pointer; }
+  th.cons, td.cons { position: sticky; z-index: 1; background: #fbfbf9; font-size: 0.92em; white-space: normal; min-width: 18.3em; max-width: 25.2em; color: #333; }
+  thead th.rowlabel, thead th.cons { z-index: 3; cursor: default; }
+  td.cons .join { color: #777; }
+  body.nocons .cons { display: none; }
+  td.same { color: #b0b0b0; }
+  body.hideSame td.same > * { visibility: hidden; }
+  td.upd { background: #f0fbf0; }
+  td.proc { box-shadow: inset 0 0 0 2px var(--proc); }
+  td .chg { background: var(--changed); color: #0b4d0b; font-weight: bold; border-radius: 2px; padding: 0 1px; }
+  th.sel, td.sel { outline: 2px solid #9db7dd; outline-offset: -2px; }
+  th.done { color: var(--changed-strong); }
+  tr.hover td, tr.hover th { background: #fff3df; }
+  tr.dep td.rowlabel { background: #e3edfb; }
+  tr.wlrow td { color: var(--wl); white-space: normal; min-width: 6em; max-width: 19em; font-size: 0.92em; }
+  tr.wlrow td.rowlabel { color: var(--wl); }
+  .note { font-size: 0.95em; color: var(--changed-strong); font-weight: bold; }
+  .note.phase { color: #b45309; }
+  .stline { display: block; }
+  .kbd { font-family: var(--mono); font-size: 11px; border: 1px solid #ccc; border-radius: 3px; padding: 0 3px; background: #f6f6f6; }
+  #err { color: #c00; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SPA fixpoint visualizer</h1>
+  <span class="grp"><label>Program <select id="progSel"></select></label>
+    <label>Function <select id="funSel"></select></label></span>
+  <span class="grp"><label title="Intraprocedural: one function, calls evaluate to ⊤. Interprocedural: whole program (SPA Chapter 8).">Scope <select id="scopeSel">
+      <option value="intra">intraprocedural</option>
+      <option value="inter">interprocedural</option>
+    </select></label>
+    <span id="interOpts"><label>Context <select id="ctxSel">
+      <option value="ci">insensitive (§8.1)</option>
+      <option value="cs">call strings (§8.3)</option>
+      <option value="fun">functional (§8.4)</option>
+    </select></label>
+    <label id="kLbl">k <input type="number" id="kIn" min="1" max="5" value="1"></label></span></span>
+  <span class="grp"><label>Analysis <select id="anaSel">
+      <option value="interval">Interval analysis</option>
+      <option value="sign">Sign analysis</option>
+      <option value="const">Constant propagation</option>
+      <option value="live">Live variables</option>
+    </select></label>
+    <label>Algorithm <select id="algSel">
+      <option value="naive">Naive (Kleene) iteration</option>
+      <option value="rr">Round-robin</option>
+      <option value="wl">Simple worklist</option>
+      <option value="wlr">Worklist with reachability</option>
+      <option value="prop">Propagation worklist (§5.10)</option>
+      <option value="propr">Propagation with reachability</option>
+    </select></label>
+    <label id="orderLbl" title="Order in which the worklist hands out nodes">W order <select id="orderSel">
+      <option value="fifo">FIFO</option>
+      <option value="topo">topological (rPO)</option>
+    </select></label></span>
+  <span class="grp" id="intervalOpts"><label>Widening <select id="widSel">
+      <option value="none">none</option>
+      <option value="omega">simple ω (all nodes)</option>
+      <option value="omega-lh">simple ω (loop heads only)</option>
+      <option value="nabla">traditional ∇ (all nodes)</option>
+      <option value="nabla-lh">traditional ∇ (loop heads only)</option>
+    </select></label>
+    <label title="Maximal number of narrowing steps after widening converged (0 = no narrowing). For the worklist algorithm: rounds of |V| node evaluations.">Narrowing <input type="number" id="narrowIn" min="0" max="50" value="0"></label></span>
+  <label title="Program transformation of SPA §7.1: insert assert(E) at the start of each true branch and assert(!E) on each false branch / after each loop"><input type="checkbox" id="insAssert"> insert asserts</label>
+  <label id="varTopLbl" title="Constraint for var X1..Xn nodes: JOIN(v)[X1 ↦ ⊤, …] (book, Sec. 5.1) instead of JOIN(v)"><input type="checkbox" id="varTop"> var&nbsp;X&nbsp;↦&nbsp;⊤</label>
+  <span class="grp">
+    <button id="resetBtn" title="Rebuild CFG and restart at f₀ (R)">Reset</button>
+    <button id="backBtn" title="Undo last step (←)">◀ Back</button>
+    <button id="stepBtn" class="primary" title="Compute next column (→ or Space)">Step ▶</button>
+    <button id="runBtn" title="Iterate until fixpoint (or step cap)">Run ▶▶</button>
+    <button id="cmpBtn" title="Run all four algorithms on the current setting and compare the number of operations">Compare</button>
+  </span>
+  <span id="status"></span>
+</header>
+<main>
+  <section id="left">
+    <details id="srcbox">
+      <summary>TIP source</summary>
+      <textarea id="src" spellcheck="false"></textarea>
+      <div class="srcbar"><button id="parseBtn">Parse &amp; build CFG</button><span>(Ctrl/⌘+Enter) — subset of TIP without pointers/records; calls evaluate to ⊤</span></div>
+      <div id="err"></div>
+    </details>
+    <div class="cfgbar">
+      <button id="zoomOut">−</button><span id="zoomLbl">100%</span><button id="zoomIn">+</button>
+      <span class="legend"><span class="lg-ch">changed</span><span class="lg-pr">processed</span><span class="lg-wl">in worklist</span></span>
+    </div>
+    <div id="cfgwrap"><svg id="cfg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </section>
+  <div id="splitter"></div>
+  <section id="right">
+    <details id="infobox" open>
+      <summary>Explanation &amp; comparison</summary>
+      <div id="info"></div>
+    </details>
+    <div class="cfgbar"><span>Table</span>
+      <button id="tzOut">−</button><span id="tzLbl">100%</span><button id="tzIn">+</button><button id="tzReset" title="Reset table zoom">100%</button>
+    </div>
+    <div id="tablewrap"><table id="tbl"></table></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ======================================================================
+// Example programs
+// ======================================================================
+const EXAMPLES = [
+  { name: "Interval: widening example (SPA §6.2)", ana: "interval", src:
+`// SPA Section 6.2 (widening and narrowing)
+main() {
+  var x, y;
+  y = 0;
+  x = 7;
+  x = x+1;
+  while (input) {
+    x = 7;
+    x = x+1;
+    y = y+1;
+  }
+  return x;
+}` },
+  { name: "Interval: counting loop", ana: "interval", src:
+`main() {
+  var x, y;
+  x = 0;
+  y = 0;
+  while (10 > x) {
+    x = x+1;
+    y = y+2;
+  }
+  return y;
+}` },
+  { name: "Interval: nested loops", ana: "interval", src:
+`main() {
+  var i, j, n, s;
+  n = input;
+  i = 0;
+  s = 0;
+  while (n > i) {
+    j = 0;
+    while (10 > j) {
+      s = s+j;
+      j = j+1;
+    }
+    i = i+1;
+  }
+  return s;
+}` },
+  { name: "Interval: branches & division", ana: "interval", src:
+`main() {
+  var x, y, z;
+  x = input;
+  if (x > 0) {
+    y = 100;
+  } else {
+    y = 0-5;
+  }
+  z = y / 2;
+  y = z * 3 - x;
+  return z;
+}` },
+  { name: "Interval: control sensitivity (SPA §7.1)", ana: "interval", asserts: true, src:
+`// SPA Chapter 7 / Section 7.1. Enable "insert asserts" (or write them
+// by hand) to make the interval analysis control sensitive.
+main() {
+  var x, y, z;
+  x = input;
+  y = 0;
+  z = 0;
+  while (x > 0) {
+    z = z+x;
+    if (17 > y) { y = y+1; }
+    x = x-1;
+  }
+  return z;
+}` },
+  { name: "Interval: explicit asserts (SPA §7.1)", ana: "interval", asserts: false, src:
+`// The program transformation from SPA Section 7.1, written by hand
+main() {
+  var x, y, z;
+  x = input;
+  y = 0;
+  z = 0;
+  while (x > 0) {
+    assert(x > 0);
+    z = z+x;
+    if (17 > y) { assert(17 > y); y = y+1; }
+    x = x-1;
+  }
+  assert(!(x > 0));
+  return z;
+}` },
+  { name: "Interval: assert forms (>, ==, !)", ana: "interval", asserts: false, src:
+`main() {
+  var x, y, n;
+  x = input;
+  n = input;
+  if (x > 10) {
+    assert(x > 10);      // x ↦ [11,∞]
+    y = x;
+  } else {
+    assert(!(x > 10));   // x ↦ [-∞,10]
+    assert(x > 0-5);     // x ↦ [-4,10]
+    y = 0;
+  }
+  if (x == 3) {
+    assert(x == 3);      // x ↦ [3,3]
+    y = y+1;
+  }
+  assert(100 > n);       // E > X form: n ↦ [-∞,99]
+  assert(!(0 > n));      // n ↦ [0,99]
+  return y;
+}` },
+  { name: "Interproc.: context sensitivity (SPA §8.2)", ana: "sign", inter: true, ctx: "ci", src:
+`// SPA Section 8.2: context-insensitive analysis gives x, y ↦ ⊤.
+// Try Context = call strings (k=1) or functional.
+f(z) {
+  return z*42;
+}
+main() {
+  var x,y;
+  x = f(0);   // call 1
+  y = f(87);  // call 2
+  return x + y;
+}` },
+  { name: "Interproc.: functional approach (SPA §8.4)", ana: "sign", inter: true, ctx: "fun", src:
+`// SPA Section 8.4: call strings analyze f twice, the functional
+// approach only once (both arguments are +)
+f(z) {
+  return z*42;
+}
+main() {
+  var x,y;
+  x = f(42); // call 1
+  y = f(87); // call 2
+  return x + y;
+}` },
+  { name: "Interproc.: inc (SPA Exercise 8.4)", ana: "sign", inter: true, ctx: "ci", src:
+`inc(a) {
+  return a+1;
+}
+main() {
+  var x,y;
+  x = inc(17);
+  y = inc(87);
+  return x+y;
+}` },
+  { name: "Interproc.: call strings need k = 2", ana: "sign", inter: true, ctx: "cs", k: 1, src:
+`// With k = 1, id is analyzed in a single context (its call in g),
+// so x and y become ⊤; k = 2 (or functional) separates them.
+id(a) {
+  return a;
+}
+g(b) {
+  var r;
+  r = id(b);
+  return r;
+}
+main() {
+  var x, y;
+  x = g(5);
+  y = g(-5);
+  return x+y;
+}` },
+  { name: "Interproc.: intervals with a loop in the callee", ana: "interval", inter: true, ctx: "cs", k: 1, src:
+`count(n) {
+  var i;
+  i = 0;
+  while (n > i) {
+    i = i+1;
+  }
+  return i;
+}
+main() {
+  var a, b;
+  a = count(10);
+  b = count(100);
+  return a+b;
+}` },
+  { name: "Interproc.: many call sites (propagation vs. worklist)", ana: "interval", inter: true, ctx: "fun", wid: "nabla-lh", algo: "prop", src:
+`// inc is called from 8 call sites. Press "Compare" (Context = functional):
+// whenever one caller changes, the simple worklist re-evaluates the whole
+// entry equation of inc (all 8 argument states s_w and their joins);
+// the propagation worklist only joins the one new contribution.
+// Cost grows ~quadratically vs. ~linearly in the number of call sites.
+// With Context = insensitive the gap disappears here: every change of
+// inc's result flows back to all 8 after-call nodes (invalid paths), and
+// re-propagating that through main dominates the cost.
+inc(n) {
+  return n+1;
+}
+main() {
+  var a, b, c, d, e, f, g, h;
+  a = 0; b = 0; c = 0; d = 0;
+  e = 0; f = 0; g = 0; h = 0;
+  while (input) {
+    a = inc(a);
+    b = inc(b);
+    c = inc(c);
+    d = inc(d);
+    e = inc(e);
+    f = inc(f);
+    g = inc(g);
+    h = inc(h);
+  }
+  return a+b+c+d+e+f+g+h;
+}` },
+  { name: "Interproc.: call chain, call strings k=1 (propagation vs. worklist)", ana: "sign", inter: true, ctx: "cs", k: 1, algo: "prop", src:
+`// log is called from 12 call sites; with call strings (k = 1) it has 12
+// contexts. check is called from a single site inside log, so all 12
+// contexts of log flow into ONE context ⟨call in log⟩ at check's entry.
+// Press "Compare": the simple worklist re-evaluates that entry equation
+// (12 argument states + 11 joins) whenever one of log's contexts changes,
+// the propagation worklist only joins the one new contribution.
+check(x) {
+  var ok;
+  ok = 0;
+  if (x > 100) { ok = 1; }
+  return ok;
+}
+log(v) {
+  var t;
+  t = check(v);
+  return t;
+}
+main() {
+  var i, e, a, b, c, d, e, f, g, h, i, j, k, l;
+  i = 0; e = 0;
+  while (200 > i) {
+    a = log(i+0);
+    b = log(i+1);
+    c = log(i+2);
+    d = log(i+3);
+    e = log(i+4);
+    f = log(i+5);
+    g = log(i+6);
+    h = log(i+7);
+    i = log(i+8);
+    j = log(i+9);
+    k = log(i+10);
+    l = log(i+11);
+    i = i+1;
+  }
+  return e;
+}` },
+  { name: "Interproc.: recursion (sign)", ana: "sign", inter: true, ctx: "ci", src:
+`fac(n) {
+  var r, t;
+  if (n > 0) {
+    t = fac(n-1);
+    r = n*t;
+  } else {
+    r = 1;
+  }
+  return r;
+}
+main() {
+  var x;
+  x = fac(5);
+  return x;
+}` },
+  { name: "Sign analysis (SPA §5.1)", ana: "sign", src:
+`var a,b,c;
+a = 42;
+b = 87;
+if (input) {
+  c = a + b;
+} else {
+  c = a - b;
+}` },
+  { name: "Constant propagation (SPA §5.2)", ana: "const", src:
+`// SPA Section 5.2 (x < 0 written as 0 > x, TIP has only > and ==)
+var x,y,z;
+x = 27;
+y = input;
+z = 2*x+y;
+if (0 > x) { y = z-3; } else { y = 12; }
+output y;` },
+  { name: "Liveness (SPA §5.4)", ana: "live", src:
+`var x,y,z;
+x = input;
+while (x>1) {
+  y = x/2;
+  if (y>3) x = x-y;
+  z = x-4;
+  if (z>0) x = x/2;
+  z = z-1;
+}
+output x;` },
+  { name: "Liveness (SPA Exercise 5.25)", ana: "live", src:
+`main() {
+  var x,y,z;
+  x = input;
+  y = input;
+  z = x;
+  return y;
+}` },
+];
+
+// ======================================================================
+// Lexer & parser for (scalar) TIP
+// ======================================================================
+class TipError extends Error { constructor(msg, line) { super(line ? `line ${line}: ${msg}` : msg); } }
+
+function lex(src) {
+  const toks = []; let i = 0, line = 1;
+  const KW = new Set(["var","if","else","while","output","return","input","alloc","null","assert"]);
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "\n") { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    if (src.startsWith("//", i)) { while (i < src.length && src[i] !== "\n") i++; continue; }
+    if (src.startsWith("/*", i)) {
+      const j = src.indexOf("*/", i + 2); const end = j < 0 ? src.length : j + 2;
+      for (let k = i; k < end; k++) if (src[k] === "\n") line++;
+      i = end; continue;
+    }
+    if (/[0-9]/.test(c)) { let j = i; while (j < src.length && /[0-9]/.test(src[j])) j++; toks.push({t:"num", v:parseInt(src.slice(i,j),10), line}); i = j; continue; }
+    if (/[A-Za-z_]/.test(c)) { let j = i; while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++; const w = src.slice(i,j); toks.push({t: KW.has(w) ? w : "id", v:w, line}); i = j; continue; }
+    if (src.startsWith("==", i)) { toks.push({t:"==", line}); i += 2; continue; }
+    if ("(){};,=>+-*/&.:<!".includes(c)) { toks.push({t:c, line}); i++; continue; }
+    throw new TipError(`unexpected character '${c}'`, line);
+  }
+  toks.push({t:"eof", line});
+  return toks;
+}
+
+function parse(src) {
+  const toks = lex(src); let p = 0;
+  const peek = (k=0) => toks[p+k];
+  const at = t => toks[p].t === t;
+  const eat = t => { if (!at(t)) throw new TipError(`expected '${t}' but found '${toks[p].v ?? toks[p].t}'`, toks[p].line); return toks[p++]; };
+  const unsupported = what => { throw new TipError(`${what} not supported by this visualizer (scalar TIP subset only)`, toks[p].line); };
+
+  function program() {
+    const funs = [];
+    if (at("id") && peek(1).t === "(") {
+      while (!at("eof")) funs.push(fun());
+    } else {
+      const body = stmts("eof");
+      funs.push({ name: "main", params: [], body, implicit: true });
+    }
+    return funs;
+  }
+  function fun() {
+    const name = eat("id").v; eat("(");
+    const params = [];
+    if (!at(")")) { params.push(eat("id").v); while (at(",")) { p++; params.push(eat("id").v); } }
+    eat(")"); eat("{");
+    const body = stmts("}"); eat("}");
+    return { name, params, body };
+  }
+  function stmts(endTok) {
+    const ss = [];
+    while (!at(endTok)) {
+      const s = stmt();
+      if (s.k === "block") ss.push(...s.body); else ss.push(s);
+    }
+    // return must be last
+    ss.forEach((s, i) => { if (s.k === "return" && i !== ss.length - 1) throw new TipError("'return' must be the last statement of a function", s.line); });
+    return ss;
+  }
+  function body() { const s = stmt(); return s.k === "block" ? s.body : [s]; }
+  function stmt() {
+    const line = peek().line;
+    if (at("var")) { p++; const names = [eat("id").v]; while (at(",")) { p++; names.push(eat("id").v); } eat(";"); return {k:"var", names, line}; }
+    if (at("if")) { p++; eat("("); const cond = expr(); eat(")"); const then = body(); let els = null; if (at("else")) { p++; els = body(); } return {k:"if", cond, then, els, line}; }
+    if (at("while")) { p++; eat("("); const cond = expr(); eat(")"); const b = body(); return {k:"while", cond, body:b, line}; }
+    if (at("output")) { p++; const e = expr(); eat(";"); return {k:"output", e, line}; }
+    if (at("return")) { p++; const e = expr(); eat(";"); return {k:"return", e, line}; }
+    if (at("assert")) { p++; eat("("); const e = expr(); eat(")"); eat(";"); return {k:"assert", e, line}; }
+    if (at("{")) { p++; const ss = []; while (!at("}")) { const s = stmt(); if (s.k === "block") ss.push(...s.body); else ss.push(s); } eat("}"); return {k:"block", body:ss, line}; }
+    if (at("*")) unsupported("pointer store '*e = …'");
+    if (at("id") && peek(1).t === "=") { const x = eat("id").v; eat("="); const e = expr(); eat(";"); return {k:"assign", x, e, line}; }
+    if (at("id") && peek(1).t === ".") unsupported("record field update");
+    throw new TipError(`unexpected '${peek().v ?? peek().t}' at start of statement`, line);
+  }
+  function expr() { let l = rel(); while (at("==")) { p++; l = {k:"bin", op:"==", l, r: rel()}; } return l; }
+  function rel() { let l = add(); while (at(">") || at("<")) { if (at("<")) unsupported("'<' (TIP only has > and ==)"); p++; l = {k:"bin", op:">", l, r: add()}; } return l; }
+  function add() { let l = mul(); while (at("+") || at("-")) { const op = toks[p++].t; l = {k:"bin", op, l, r: mul()}; } return l; }
+  function mul() { let l = prim(); while (at("*") || at("/")) { const op = toks[p++].t; l = {k:"bin", op, l, r: prim()}; } return l; }
+  function prim() {
+    if (at("num")) return {k:"num", n: eat("num").v};
+    if (at("-") && peek(1).t === "num") { p++; return {k:"num", n: -eat("num").v}; }
+    if (at("input")) { p++; return {k:"input"}; }
+    if (at("!")) { p++; return {k:"not", e: prim()}; }
+    if (at("(")) { p++; const e = expr(); eat(")"); return e; }
+    if (at("id")) {
+      const x = eat("id").v;
+      if (at("(")) { p++; const args = []; if (!at(")")) { args.push(expr()); while (at(",")) { p++; args.push(expr()); } } eat(")"); return {k:"call", f:x, args}; }
+      if (at(".")) unsupported("record field access");
+      return {k:"var", x};
+    }
+    if (at("alloc")) unsupported("'alloc'");
+    if (at("null")) unsupported("'null'");
+    if (at("&")) unsupported("'&' (address-of)");
+    if (at("*")) unsupported("'*' (dereference)");
+    if (at("{")) unsupported("records");
+    throw new TipError(`unexpected '${peek().v ?? peek().t}' in expression`, peek().line);
+  }
+  const funs = program();
+  return funs;
+}
+
+const PREC = { "==": 1, ">": 2, "+": 3, "-": 3, "*": 4, "/": 4 };
+function pp(e) {
+  switch (e.k) {
+    case "num": return String(e.n);
+    case "var": return e.x;
+    case "input": return "input";
+    case "call": return `${e.f}(${e.args.map(pp).join(",")})`;
+    case "not": return e.e.k === "bin" ? `!(${pp(e.e)})` : `!${pp(e.e)}`;
+    case "bin": {
+      const pr = PREC[e.op];
+      const wrap = (c, right) => (c.k === "bin" && (PREC[c.op] < pr || (right && PREC[c.op] === pr))) ? `(${pp(c)})` : pp(c);
+      return `${wrap(e.l, false)}${e.op}${wrap(e.r, true)}`;
+    }
+  }
+}
+function exprVars(e, out = new Set()) {
+  if (e.k === "var") out.add(e.x);
+  else if (e.k === "bin") { exprVars(e.l, out); exprVars(e.r, out); }
+  else if (e.k === "call") e.args.forEach(a => exprVars(a, out));
+  else if (e.k === "not") exprVars(e.e, out);
+  return out;
+}
+function collectConsts(funs) {
+  const s = new Set();
+  const ex = e => { if (e.k === "num") s.add(e.n); else if (e.k === "bin") { ex(e.l); ex(e.r); } else if (e.k === "call") e.args.forEach(ex); else if (e.k === "not") ex(e.e); };
+  const st = ss => ss.forEach(s1 => {
+    if (s1.e) ex(s1.e); if (s1.cond) ex(s1.cond);
+    if (s1.then) st(s1.then); if (s1.els) st(s1.els); if (s1.body) st(s1.body);
+  });
+  funs.forEach(f => st(f.body));
+  return [...s].sort((a, b) => a - b);
+}
+
+// Program transformation of SPA Section 7.1: make branch conditions explicit as
+// assert statements (only for conditions that mention a variable).
+function insertAsserts(ss) {
+  const out = [];
+  for (const s of ss) {
+    const useful = (s.k === "if" || s.k === "while") && exprVars(s.cond).size > 0;
+    const pos = () => ({ k: "assert", e: s.cond, line: s.line, synth: true });
+    const neg = () => ({ k: "assert", e: { k: "not", e: s.cond }, line: s.line, synth: true });
+    if (s.k === "if") {
+      const then = insertAsserts(s.then), els = insertAsserts(s.els || []);
+      out.push({ ...s, then: useful ? [pos(), ...then] : then, els: useful ? [neg(), ...els] : (s.els ? els : null) });
+    } else if (s.k === "while") {
+      out.push({ ...s, body: useful ? [pos(), ...insertAsserts(s.body)] : insertAsserts(s.body) });
+      if (useful) out.push(neg());
+    } else out.push(s);
+  }
+  // keep 'return' last
+  const ri = out.findIndex(s => s.k === "return");
+  if (ri >= 0 && ri !== out.length - 1) out.push(...out.splice(ri, 1));
+  return out;
+}
+
+// ======================================================================
+// CFG construction + structured layout
+// ======================================================================
+const NODE_H = 30, VGAP = 30, HGAP = 30, LANE = 28, PADX = 10, MARGIN = 24;
+const SUBS = "₀₁₂₃₄₅₆₇₈₉";
+const sub = n => String(n).split("").map(d => SUBS[+d]).join("");
+const vname = i => "v" + sub(i + 1);
+
+let measureCtx = null;
+function textW(s) {
+  if (!measureCtx) { measureCtx = document.createElement("canvas").getContext("2d"); measureCtx.font = "13px Menlo, Consolas, 'DejaVu Sans Mono', monospace"; }
+  return measureCtx.measureText(s).width;
+}
+
+// Build the CFG.
+//  - intraprocedural: one function `funs[0]`; calls inside expressions are evaluated as ⊤
+//  - interprocedural (SPA §8.1): all functions; X = f(E1,…,En) becomes a call node and an
+//    after-call node joined by a special edge (not in succ/pred), return E becomes result = E,
+//    call node → callee entry and callee exit → after-call node are ordinary CFG edges.
+const CALL_GAP = 16, FUN_GAP = 110;
+function buildCFG(funs, inter) {
+  const nodes = [];
+  const mk = (kind, label, extra = {}) => { const n = { idx: nodes.length, kind, label, ...extra }; nodes.push(n); return { t: "node", node: n }; };
+  const funByName = Object.fromEntries(funs.map(f => [f.name, f]));
+  const checkNoCalls = (e, line) => {
+    if (!e) return;
+    if (e.k === "call") throw new TipError(`interprocedural analysis (SPA §8.1) requires calls of the form X = f(E1,…,En); normalize the program`, line);
+    if (e.k === "bin") { checkNoCalls(e.l, line); checkNoCalls(e.r, line); }
+    if (e.k === "not") checkNoCalls(e.e, line);
+  };
+  const seq = (ss, fname) => {
+    const items = [];
+    for (const s of ss) {
+      if (inter) {
+        if (s.k === "assign" && s.e.k === "call") {
+          const callee = funByName[s.e.f];
+          if (!callee) throw new TipError(`call to undefined function '${s.e.f}'`, s.line);
+          if (callee.params.length !== s.e.args.length) throw new TipError(`'${s.e.f}' expects ${callee.params.length} argument(s)`, s.line);
+          s.e.args.forEach(a => checkNoCalls(a, s.line));
+          const c = mk("call", `= ${pp(s.e)}`, { fun: fname, callee: s.e.f, args: s.e.args, target: s.x });
+          const a = mk("aftercall", `${s.x} =`, { fun: fname, callee: s.e.f, target: s.x, call: c.node.idx });
+          c.node.after = a.node.idx;
+          items.push({ t: "call", call: c, after: a });
+          continue;
+        }
+        checkNoCalls(s.e, s.line); checkNoCalls(s.cond, s.line);
+      }
+      switch (s.k) {
+        case "var": items.push(mk("var", "var " + s.names.join(","), { names: s.names, fun: fname })); break;
+        case "assign": items.push(mk("assign", `${s.x} = ${pp(s.e)}`, { target: s.x, e: s.e, fun: fname })); break;
+        case "output": items.push(mk("output", `output ${pp(s.e)}`, { e: s.e, fun: fname })); break;
+        case "return":
+          if (inter) items.push(mk("assign", `result = ${pp(s.e)}`, { target: "result", e: s.e, fun: fname, isReturn: true }));
+          else items.push(mk("return", `return ${pp(s.e)}`, { e: s.e, fun: fname }));
+          break;
+        case "assert": items.push(mk("assert", `assert(${pp(s.e)})`, { e: s.e, synth: !!s.synth, fun: fname })); break;
+        case "if": {
+          const c = mk("cond", pp(s.cond), { e: s.cond, stmt: "if", fun: fname });
+          items.push({ t: "if", cond: c, then: seq(s.then, fname), els: seq(s.els || [], fname) }); break;
+        }
+        case "while": {
+          const c = mk("cond", pp(s.cond), { e: s.cond, stmt: "while", fun: fname });
+          items.push({ t: "while", cond: c, body: seq(s.body, fname) }); break;
+        }
+      }
+    }
+    return { t: "seq", items };
+  };
+  const roots = [], entryOf = {}, exitOf = {};
+  for (const fun of funs) {
+    const label = inter ? `${fun.name}(${fun.params.join(",")})` : fun.implicit ? "entry" : `entry ${fun.name}(${fun.params.join(",")})`;
+    const entry = mk("entry", label, { fun: fun.name, params: fun.params });
+    const bodySeq = seq(fun.body, fun.name);
+    const exit = mk("exit", inter ? `exit ${fun.name}` : "exit", { fun: fun.name });
+    entryOf[fun.name] = entry.node.idx; exitOf[fun.name] = exit.node.idx;
+    roots.push({ t: "seq", items: [entry, ...bodySeq.items, exit], fun });
+  }
+
+  // ---- measure
+  const measure = b => {
+    switch (b.t) {
+      case "node": {
+        const n = b.node; n.pw = textW(vname(n.idx)); n.w = Math.ceil(n.pw + 9 + textW(n.label) + 2 * PADX); n.h = NODE_H;
+        b.w = n.w; b.h = NODE_H; break;
+      }
+      case "call": {
+        measure(b.call); measure(b.after);
+        b.w = Math.max(b.call.w, b.after.w); b.call.node.w = b.after.node.w = b.w;
+        b.h = 2 * NODE_H + CALL_GAP; break;
+      }
+      case "seq": {
+        let w = 0, h = 0;
+        b.items.forEach((it, i) => { measure(it); w = Math.max(w, it.w); h += it.h + (i ? VGAP : 0); });
+        b.w = w; b.h = h; break;
+      }
+      case "if": {
+        measure(b.cond); measure(b.then); measure(b.els);
+        b.tw = b.then.items.length ? b.then.w : LANE;
+        b.ew = b.els.items.length ? b.els.w : LANE;
+        b.bw = b.tw + HGAP + b.ew;
+        b.w = Math.max(b.cond.w, b.bw);
+        b.h = NODE_H + VGAP + Math.max(b.then.h, b.els.h, 10) + 10; break;
+      }
+      case "while": {
+        measure(b.cond); measure(b.body);
+        b.inner = Math.max(b.cond.w, b.body.w);
+        b.w = b.inner + 2 * LANE;
+        b.h = b.body.items.length ? NODE_H + VGAP + b.body.h + VGAP * 0.6 + 6 : NODE_H + 18; break;
+      }
+    }
+  };
+  roots.forEach(measure);
+
+  // ---- place + edges
+  const edges = [];
+  const succ = nodes.map(() => []), pred = nodes.map(() => []);
+  const addEdge = (from, to, pts, label, side, endSide, type) => {
+    edges.push({ from, to, pts, label, side: side || "bottom", endSide: endSide || "top", type: type || "normal" });
+    if (type === "special") return; // call → after-call: not in succ/pred
+    if (!succ[from.idx].includes(to.idx)) succ[from.idx].push(to.idx);
+    if (!pred[to.idx].includes(from.idx)) pred[to.idx].push(from.idx);
+  };
+  const lastX = e => e.pts.length ? e.pts[e.pts.length - 1][0] : e.n.x;
+  const place = (b, cx, y) => {
+    switch (b.t) {
+      case "node": { const n = b.node; n.x = cx; n.y = y; return { entry: n, exits: [{ n, pts: [], label: null, side: "bottom" }] }; }
+      case "call": {
+        const c = b.call.node, a = b.after.node;
+        c.x = a.x = cx; c.y = y; a.y = y + NODE_H + CALL_GAP;
+        addEdge(c, a, [], null, "bottom", "top", "special");
+        return { entry: c, exits: [{ n: a, pts: [], label: null, side: "bottom" }] };
+      }
+      case "seq": {
+        let res = null, cy = y;
+        for (const it of b.items) {
+          const r = place(it, cx, cy);
+          if (!res) res = { entry: r.entry, exits: r.exits };
+          else { for (const e of res.exits) addEdge(e.n, r.entry, e.pts, e.label, e.side, "top"); res.exits = r.exits; }
+          cy += it.h + VGAP;
+        }
+        return res;
+      }
+      case "if": {
+        const c = b.cond.node; c.x = cx; c.y = y;
+        const yb = y + NODE_H + VGAP, bottom = y + b.h, left = cx - b.bw / 2;
+        const branches = [[b.then, left + b.tw / 2, "true"], [b.els, left + b.tw + HGAP + b.ew / 2, "false"]];
+        const exits = [];
+        for (const [s, x, label] of branches) {
+          if (s.items.length) {
+            const r = place(s, x, yb);
+            addEdge(c, r.entry, [], label);
+            for (const e of r.exits) exits.push({ ...e, pts: [...e.pts, [lastX(e), bottom]] });
+          } else {
+            exits.push({ n: c, pts: [[x, y + NODE_H + VGAP * 0.6], [x, bottom]], label, side: "bottom" });
+          }
+        }
+        return { entry: c, exits };
+      }
+      case "while": {
+        const c = b.cond.node; c.x = cx; c.y = y;
+        const leftX = cx - b.inner / 2 - LANE / 2, rightX = cx + b.inner / 2 + LANE / 2;
+        const midY = y + NODE_H / 2, bottom = y + b.h;
+        if (b.body.items.length) {
+          const r = place(b.body, cx, y + NODE_H + VGAP);
+          addEdge(c, r.entry, [], "true");
+          const by = y + NODE_H + VGAP + b.body.h + VGAP * 0.5;
+          for (const e of r.exits) addEdge(e.n, c, [...e.pts, [lastX(e), by], [leftX, by], [leftX, midY]], e.label, e.side, "left");
+        } else {
+          addEdge(c, c, "self", "true");
+        }
+        return { entry: c, exits: [{ n: c, pts: [[rightX, midY], [rightX, bottom]], label: "false", side: "right" }] };
+      }
+    }
+  };
+  let x0 = MARGIN, height = 0;
+  const funBoxes = [];
+  for (const r of roots) {
+    place(r, x0 + r.w / 2, MARGIN + (inter ? 22 : 0));
+    funBoxes.push({ name: r.fun.name, x: x0, w: r.w });
+    x0 += r.w + FUN_GAP;
+    height = Math.max(height, r.h);
+  }
+  const width = x0 - FUN_GAP + 2 * MARGIN + (inter ? 40 : 0);
+  height += 2 * MARGIN + (inter ? 22 : 0);
+
+  // ---- interprocedural edges
+  const callsTo = {};
+  if (inter) {
+    for (const n of nodes) if (n.kind === "call") {
+      const ent = nodes[entryOf[n.callee]], ex = nodes[exitOf[n.callee]], a = nodes[n.after];
+      addEdge(n, ent, [], null, "right", "top", "call");
+      addEdge(ex, a, [], null, "bottom", "right", "ret");
+      (callsTo[n.callee] ||= []).push(n.idx);
+    }
+  }
+  const loopHeads = new Set(nodes.filter(n => (n.kind === "cond" && n.stmt === "while") || (inter && n.kind === "entry" && callsTo[n.fun])).map(n => n.idx));
+  return { nodes, edges, succ, pred, width, height, loopHeads, entryOf, exitOf, callsTo, funBoxes, inter };
+}
+
+// ======================================================================
+// Value lattices
+// ======================================================================
+const BOT = "⊥", TOP = "⊤";
+const fmtNum = n => n === Infinity ? "∞" : n === -Infinity ? "-∞" : String(n);
+
+// --- Sign lattice (tables from SPA Section 5.1; rows = left operand, cols = right operand)
+const SIGN_IDX = { [BOT]: 0, "0": 1, "-": 2, "+": 3, [TOP]: 4 };
+const SIGN_TBL = (() => {
+  const t = s => s.split(" ");
+  const B = "⊥ ⊥ ⊥ ⊥ ⊥";
+  return {
+    "+": [B, "⊥ 0 - + ⊤", "⊥ - - ⊤ ⊤", "⊥ + ⊤ + ⊤", "⊥ ⊤ ⊤ ⊤ ⊤"].map(t),
+    "-": [B, "⊥ 0 + - ⊤", "⊥ - ⊤ - ⊤", "⊥ + + ⊤ ⊤", "⊥ ⊤ ⊤ ⊤ ⊤"].map(t),
+    "*": [B, "⊥ 0 0 0 0", "⊥ 0 + - ⊤", "⊥ 0 - + ⊤", "⊥ 0 ⊤ ⊤ ⊤"].map(t),
+    "/": [B, "⊥ ⊥ 0 0 0", "⊥ ⊥ ⊤ ⊤ ⊤", "⊥ ⊥ ⊤ ⊤ ⊤", "⊥ ⊥ ⊤ ⊤ ⊤"].map(t),
+    ">": [B, "⊥ 0 + 0 ⊤", "⊥ 0 ⊤ 0 ⊤", "⊥ + + ⊤ ⊤", "⊥ ⊤ ⊤ ⊤ ⊤"].map(t),
+    "==": [B, "⊥ + 0 0 ⊤", "⊥ 0 ⊤ 0 ⊤", "⊥ 0 0 ⊤ ⊤", "⊥ ⊤ ⊤ ⊤ ⊤"].map(t),
+  };
+})();
+const SignL = {
+  name: "Sign", bot: BOT, top: TOP,
+  num: n => n > 0 ? "+" : n < 0 ? "-" : "0",
+  op: (o, a, b) => SIGN_TBL[o][SIGN_IDX[a]][SIGN_IDX[b]],
+  join: (a, b) => a === b ? a : a === BOT ? b : b === BOT ? a : TOP,
+  eq: (a, b) => a === b,
+  fmt: a => a,
+};
+
+// --- Constant propagation: flat(Z) (SPA Section 5.2)
+const ConstL = {
+  name: "flat(ℤ)", bot: BOT, top: TOP,
+  num: n => n,
+  op: (o, a, b) => {
+    if (a === BOT || b === BOT) return BOT;
+    if (o === "/" && b === 0) return BOT;
+    if (a === TOP || b === TOP) return TOP;
+    switch (o) {
+      case "+": return a + b; case "-": return a - b; case "*": return a * b;
+      case "/": return Math.trunc(a / b);
+      case ">": return a > b ? 1 : 0; case "==": return a === b ? 1 : 0;
+    }
+  },
+  join: (a, b) => a === b ? a : a === BOT ? b : b === BOT ? a : TOP,
+  eq: (a, b) => a === b,
+  fmt: a => String(a),
+};
+
+// --- Intervals (SPA Section 6.1): null = ⊥, [l,h] with ±Infinity
+const mulX = (a, b) => (a === 0 || b === 0) ? 0 : a * b;
+const divX = (a, b) => {
+  if (!isFinite(b)) return isFinite(a) ? 0 : 0; // x/±∞ → 0 (∞/∞ only arises as a corner already covered)
+  if (!isFinite(a)) return (a > 0) === (b > 0) ? Infinity : -Infinity;
+  return Math.trunc(a / b);
+};
+const IntervalL = {
+  name: "Interval", bot: null, top: [-Infinity, Infinity],
+  num: n => [n, n],
+  op: (o, a, b) => {
+    if (a === null || b === null) return null;
+    const [l1, h1] = a, [l2, h2] = b;
+    switch (o) {
+      case "+": return [l1 + l2, h1 + h2];
+      case "-": return [l1 - h2, h1 - l2];
+      case "*": { const c = [mulX(l1, l2), mulX(l1, h2), mulX(h1, l2), mulX(h1, h2)]; return [Math.min(...c), Math.max(...c)]; }
+      case "/": {
+        const parts = [];
+        if (l2 <= -1) parts.push([l2, Math.min(h2, -1)]);
+        if (h2 >= 1) parts.push([Math.max(l2, 1), h2]);
+        if (!parts.length) return null; // only division by zero
+        let lo = Infinity, hi = -Infinity;
+        for (const [c, d] of parts) for (const x of [l1, h1]) for (const y of [c, d]) { const q = divX(x, y); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+        return [lo, hi];
+      }
+      case ">": return l1 > h2 ? [1, 1] : h1 <= l2 ? [0, 0] : [0, 1];
+      case "==": return (l1 === h1 && l2 === h2 && l1 === l2) ? [1, 1] : (h1 < l2 || h2 < l1) ? [0, 0] : [0, 1];
+    }
+  },
+  join: (a, b) => a === null ? b : b === null ? a : [Math.min(a[0], b[0]), Math.max(a[1], b[1])],
+  eq: (a, b) => a === b || (a !== null && b !== null && a[0] === b[0] && a[1] === b[1]),
+  fmt: a => a === null ? BOT : `[${fmtNum(a[0])},${fmtNum(a[1])}]`,
+};
+// widening helpers, relative to B (sorted, contains -∞ and ∞)
+const roundDown = (B, l) => { let r = -Infinity; for (const i of B) if (i <= l) r = i; return r; };
+const roundUp = (B, h) => { for (const i of B) if (h <= i) return i; return Infinity; };
+const omega1 = (B, a) => a === null ? null : [roundDown(B, a[0]), roundUp(B, a[1])];
+const nabla1 = (B, x, y) => {
+  if (x === null) return y; if (y === null) return x;
+  return [x[0] <= y[0] ? x[0] : roundDown(B, y[0]), y[1] <= x[1] ? x[1] : roundUp(B, y[1])];
+};
+
+// --- assert(...) refinement for intervals (SPA Section 7.1)
+// a = current interval of the variable X, b = interval of the other operand E
+const IREF = {
+  // X > E  (book: gt)
+  gt: (a, b) => { if (!a || !b) return null; const [l1, h1] = a, [l2] = b; return l2 < l1 ? a : (l1 <= l2 && l2 < h1) ? [l2 + 1, h1] : null; },
+  // X < E, i.e. E > X
+  lt: (a, b) => { if (!a || !b) return null; const [l1, h1] = a, [, h2] = b; return h1 < h2 ? a : (l1 < h2 && h2 <= h1) ? [l1, h2 - 1] : null; },
+  // X ≤ E, i.e. !(X > E)
+  le: (a, b) => { if (!a || !b) return null; const [l1, h1] = a, [, h2] = b; return h1 <= h2 ? a : (l1 <= h2 && h2 < h1) ? [l1, h2] : null; },
+  // X ≥ E, i.e. !(E > X)
+  ge: (a, b) => { if (!a || !b) return null; const [l1, h1] = a, [l2] = b; return l2 <= l1 ? a : (l1 < l2 && l2 <= h1) ? [l2, h1] : null; },
+  // X == E
+  meet: (a, b) => { if (!a || !b) return null; const l = Math.max(a[0], b[0]), h = Math.min(a[1], b[1]); return l <= h ? [l, h] : null; },
+  // X ≠ E (only useful when E is a single number at an endpoint of X)
+  neq: (a, b) => {
+    if (!a || !b) return null;
+    if (b[0] !== b[1]) return a;
+    const n = b[0];
+    if (a[0] === n && a[1] === n) return null;
+    if (a[0] === n) return [n + 1, a[1]];
+    if (a[1] === n) return [a[0], n - 1];
+    return a;
+  },
+};
+const IREF_TXT = { gt: "gt", lt: "lt", le: "le", ge: "ge", meet: "⊓", neq: "neq" };
+// Decompose an assert condition into a list of refinements { x, fn, other (expr) }
+function assertRefinements(cond) {
+  let neg = false, e = cond;
+  while (e.k === "not") { neg = !neg; e = e.e; }
+  if (e.k === "var") return [{ x: e.x, fn: neg ? "meet" : "neq", other: { k: "num", n: 0 } }]; // assert(X) ≡ X≠0
+  if (e.k !== "bin" || (e.op !== ">" && e.op !== "==")) return [];
+  const res = [];
+  if (e.op === ">") {
+    if (e.l.k === "var") res.push({ x: e.l.x, fn: neg ? "le" : "gt", other: e.r });   // X > E
+    if (e.r.k === "var") res.push({ x: e.r.x, fn: neg ? "ge" : "lt", other: e.l });   // E > X
+  } else {
+    if (e.l.k === "var") res.push({ x: e.l.x, fn: neg ? "neq" : "meet", other: e.r });
+    if (e.r.k === "var") res.push({ x: e.r.x, fn: neg ? "neq" : "meet", other: e.l });
+  }
+  return res;
+}
+
+// ======================================================================
+// Analyses (constraint systems over the CFG)
+// ======================================================================
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const cv = i => `⟦${vname(i)}⟧`;
+
+// ----------------------------------------------------------------------
+// State-level operations of an analysis: transfer functions t_v on a single
+// abstract state, ⊔ and = on states, formatting. (SPA §5.10: ⟦v⟧ = t_v(JOIN(v)))
+// ----------------------------------------------------------------------
+function makeMapStateOps(L, opts) {
+  const evalE = (s, e) => {
+    switch (e.k) {
+      case "num": return L.num(e.n);
+      case "var": return e.x in s ? s[e.x] : L.top;
+      case "input": return L.top;
+      case "call": return L.top;
+      case "bin": return L.op(e.op, evalE(s, e.l), evalE(s, e.r));
+      case "not": return L.op("==", evalE(s, e.e), L.num(0));
+    }
+  };
+  const refines = L === IntervalL; // control sensitivity only for the interval analysis
+  const topTxt = L === IntervalL ? "[-∞,∞]" : "⊤";
+  const SO = {
+    L, kind: "map", joinSym: "⊔", evalE, topTxt,
+    bot: vars => Object.fromEntries(vars.map(v => [v, L.bot])),
+    join: (a, b) => { const r = {}; for (const v in a) r[v] = L.join(a[v], b[v]); return r; },
+    eq: (a, b) => Object.keys(a).every(v => L.eq(a[v], b[v])),
+    isBot: s => Object.keys(s).every(v => L.eq(s[v], L.bot)),
+    tv(n, s) {
+      if (n.kind === "assign") return { ...s, [n.target]: evalE(s, n.e) };
+      if (n.kind === "var" && opts.varTop) { const r = { ...s }; for (const v of n.names) r[v] = L.top; return r; }
+      if (n.kind === "assert" && refines) {
+        const r = { ...s };
+        for (const { x: X, fn, other } of assertRefinements(n.e)) if (X in s) r[X] = IREF[fn](s[X], evalE(s, other));
+        return r;
+      }
+      return s;
+    },
+    // textual t_v applied to the state expression J
+    tvText(n, J) {
+      if (n.kind === "assign") return `${J}[${esc(n.target)} ↦ eval(${J}, ${esc(pp(n.e))})]`;
+      if (n.kind === "var" && opts.varTop) return `${J}[${n.names.map(v => esc(v) + " ↦ " + topTxt).join(", ")}]`;
+      if (n.kind === "assert" && refines && assertRefinements(n.e).length)
+        return `${J}[` + assertRefinements(n.e).map(({ x: X, fn, other }) =>
+          `${esc(X)} ↦ ${IREF_TXT[fn]}(${J}(${esc(X)}), eval(${J}, ${esc(pp(other))}))`).join(", ") + "]";
+      if (n.kind === "assert") return `${J} <i>(assert ignored)</i>`;
+      return J;
+    },
+    widen(old, y, mode, B) {
+      const r = {};
+      for (const v in y) r[v] = mode === "omega" ? omega1(B, y[v]) : old ? nabla1(B, old[v], y[v]) : y[v];
+      return r;
+    },
+    fmt(s, prev, show) {
+      if (SO.isBot(s)) return `<span class="stline${show && prev && !SO.eq(s, prev) ? " chg" : ""}">${BOT}</span>`;
+      return Object.keys(s).map(v => {
+        const ch = show && prev && !L.eq(s[v], prev[v]);
+        return `<span class="stline"><span${ch ? ' class="chg"' : ""}>${esc(v)} ↦ ${esc(L.fmt(s[v]))}</span></span>`;
+      }).join("");
+    },
+    fmtInline(s, prev, show) {
+      if (SO.isBot(s)) return `<span${show && prev && !SO.eq(s, prev) ? ' class="chg"' : ""}>${BOT}</span>`;
+      return Object.keys(s).map(v => {
+        const ch = show && (!prev || !L.eq(s[v], prev[v]));
+        return `<span${ch ? ' class="chg"' : ""}>${esc(v)}↦${esc(L.fmt(s[v]))}</span>`;
+      }).join(" ");
+    },
+    // ⊥[a ↦ …] notation used for functional contexts
+    fmtBotUpd(s) {
+      const ks = Object.keys(s).filter(v => !L.eq(s[v], L.bot));
+      return ks.length ? `⊥[${ks.map(v => `${v}↦${L.fmt(s[v])}`).join(",")}]` : "⊥";
+    },
+  };
+  return SO;
+}
+
+function makeLiveStateOps(vars) {
+  const order = v => vars.indexOf(v);
+  const norm = s => [...s].filter(v => vars.includes(v)).sort((a, b) => order(a) - order(b));
+  const setTxt = s => s.size ? "{" + norm(s).join(",") + "}" : "∅";
+  return {
+    kind: "set", joinSym: "∪",
+    bot: () => [],
+    join: (a, b) => norm(new Set([...a, ...b])),
+    eq: (a, b) => a.length === b.length && a.every((v, k) => v === b[k]),
+    tv(n, s) {
+      if (n.kind === "exit") return [];
+      const J = new Set(s);
+      if (n.kind === "assign") { J.delete(n.target); exprVars(n.e).forEach(v => J.add(v)); }
+      else if (n.kind === "cond" || n.kind === "output" || n.kind === "return" || n.kind === "assert") exprVars(n.e).forEach(v => J.add(v));
+      else if (n.kind === "var") n.names.forEach(v => J.delete(v));
+      return norm(J);
+    },
+    tvText(n, J) {
+      if (n.kind === "exit") return "∅";
+      if (n.kind === "assign") return `${J} \\ {${esc(n.target)}} ∪ ${setTxt(exprVars(n.e))}`;
+      if (n.kind === "cond" || n.kind === "output" || n.kind === "return" || n.kind === "assert") return `${J} ∪ ${setTxt(exprVars(n.e))}`;
+      if (n.kind === "var") return `${J} \\ {${n.names.map(esc).join(",")}}`;
+      return J;
+    },
+    widen: (old, y) => y,
+    fmt(s, prev, show) {
+      if (!s.length) { const ch = show && prev && prev.length; return `<span class="${ch ? "chg" : ""}">∅</span>`; }
+      return "{" + s.map(v => { const ch = show && prev && !prev.includes(v); return ch ? `<span class="chg">${esc(v)}</span>` : esc(v); }).join(", ") + "}";
+    },
+  };
+}
+
+// ----------------------------------------------------------------------
+// Engines: the constraint system over all CFG nodes.
+//   equation(i, x)  – right-hand side of ⟦v_i⟧ = f_i(x)          (naive, round-robin, simple worklist)
+//   propagate(i, x) – [j, contribution] pairs: contribution ⊑ x_j  (propagation worklist, §5.10)
+// ops counts: t = transfer-function applications (per abstract state), join = ⊔ of two states
+// ----------------------------------------------------------------------
+const xv = i => "x" + sub(i + 1);
+const tvn = i => `t<sub>${vname(i)}</sub>`;
+
+// the extra bottom element of lift(State) (TIP: LiftLattice.Bottom)
+const UNREACH = Object.freeze({ unreachable: true });
+const isU = v => v === UNREACH;
+const unreachHtml = (chg) => `<span class="unreach${chg ? " chg" : ""}">unreachable</span>`;
+
+function intraEngine(SO, cfg, vars, dir, lifted) {
+  const fw = dir === "forward";
+  const P = fw ? cfg.pred : cfg.succ, Q = fw ? cfg.succ : cfg.pred;
+  const bot = () => SO.bot(vars);
+  const nodes = cfg.nodes;
+  // start node: function entry (forward) or exit (backward); with reachability it is the only reachable source
+  const start = nodes.find(n => n.kind === (fw ? "entry" : "exit")).idx;
+  return {
+    dir, inter: false, lifted, start,
+    init: () => lifted ? UNREACH : bot(),
+    initProp: i => lifted && i !== start ? UNREACH : bot(),
+    initW: () => lifted ? [start] : nodes.map(n => n.idx),
+    equation(i, x, ops) {
+      if (lifted) {   // worklist with reachability (TIP: MapLiftLatticeSolver.transfer is strict in Bottom)
+        if (i === start) { ops.t++; return SO.tv(nodes[i], bot()); }   // lift(⊥): reachable, all variables ⊥
+        let J;
+        for (const p of P[i]) if (!isU(x[p])) { if (J === undefined) J = x[p]; else { J = SO.join(J, x[p]); ops.join++; } }
+        if (J === undefined) return UNREACH;
+        ops.t++;
+        return SO.tv(nodes[i], J);
+      }
+      const ps = P[i];
+      let J = ps.length ? x[ps[0]] : bot();
+      for (let k = 1; k < ps.length; k++) { J = SO.join(J, x[ps[k]]); ops.join++; }
+      ops.t++;
+      return SO.tv(nodes[i], J);
+    },
+    deps: i => Q[i],
+    rowDeps: i => P[i],
+    propagate(i, x, ops) {
+      if (isU(x[i])) return [];   // t(unreachable) = unreachable: nothing to propagate
+      ops.t++; const y = SO.tv(nodes[i], x[i]); return Q[i].map(j => [j, y]); },
+    join: (a, b, ops) => { if (isU(a)) return b; if (isU(b)) return a; ops.join++; return SO.join(a, b); },
+    eq: (a, b) => (isU(a) || isU(b)) ? a === b : SO.eq(a, b),
+    widen: (old, y, mode, B) => isU(y) ? y : SO.widen(isU(old) ? undefined : old, y, mode, B),
+    fmt(v, prev, show) {
+      if (isU(v)) return unreachHtml(false);
+      if (prev && isU(prev)) return SO.fmt(v, bot(), show);   // newly reachable: highlight against ⊥
+      return SO.fmt(v, prev, show);
+    },
+    constraint(i) {
+      const n = nodes[i], ps = P[i], J = `JOIN(${vname(i)})`;
+      if (lifted) {
+        if (i === start) return `${cv(i)} = lift(${SO.kind === "set" ? "∅" : "⊥"}) <i>(${fw ? "entry" : "exit"}: always reachable)</i>`;
+        const joinTxt = ps.length ? `${J} = ${ps.map(cv).join(` ${SO.joinSym} `)}` : `${J} = unreachable`;
+        return `${cv(i)} = ${SO.tvText(n, J)}<br><span class="join">unreachable if ${J} = unreachable<br>${joinTxt}</span>`;
+      }
+      const joinTxt = ps.length ? `${J} = ${ps.map(cv).join(` ${SO.joinSym} `)}` : `${J} = ${SO.kind === "set" ? "∅" : "⊥"} <i>(no ${fw ? "predecessors" : "successors"})</i>`;
+      if (n.kind === "exit" && !fw) return `${cv(i)} = ∅`;
+      return `${cv(i)} = ${SO.tvText(n, J)}<br><span class="join">${joinTxt}</span>`;
+    },
+    propConstraint(i) {
+      const n = nodes[i], ps = P[i];
+      let ineq = ps.length ? ps.map(p => `${tvn(p)}(${xv(p)}) ⊑ ${xv(i)}`).join("<br>") : `<i>(no ${fw ? "predecessors" : "successors"}: stays ${lifted ? "unreachable" : "⊥"})</i>`;
+      if (lifted && i === start) ineq = `lift(${SO.kind === "set" ? "∅" : "⊥"}) ⊑ ${xv(i)} <i>(initial: always reachable)</i>` + (ps.length ? "<br>" + ineq : "");
+      return `${ineq}<br><span class="join">${tvn(i)}(s) = ${SO.tvText(n, "s")}</span>`;
+    },
+    rowTitle: i => fw ? `abstract state before ${vname(i)}` : `abstract state after ${vname(i)}`,
+  };
+}
+
+function hasReturn(f) { return f.body.some(s => s.k === "return"); }
+
+function interEngine(SO, cfg, funs, ctxMode, k, lifted) {
+  const { nodes, pred, succ, entryOf, exitOf, callsTo } = cfg;
+  const L = SO.L;
+  const funByName = Object.fromEntries(funs.map(f => [f.name, f]));
+  const funVars = {};
+  for (const f of funs) { const vs = collectVars(f); if (hasReturn(f) && !vs.includes("result")) vs.push("result"); funVars[f.name] = vs; }
+  const mainName = funByName.main ? "main" : funs[funs.length - 1].name;
+  const botS = f => SO.bot(funVars[f]);
+  const CI = ctxMode === "ci", CS = ctxMode === "cs";
+  const CIN = CI && !lifted;   // context insensitive with the non-lifted lattice State (book §8.1)
+  const fLabels = new Map();
+  const fkey = (f, s) => {
+    const key = f + "|" + funVars[f].map(v => L.fmt(s[v])).join(",");
+    if (!fLabels.has(key)) fLabels.set(key, SO.fmtBotUpd(s));
+    return key;
+  };
+  const mainState = (() => { const s = botS(mainName); for (const b of funByName[mainName].params) s[b] = L.top; return s; })();
+  const mainEntry = entryOf[mainName];
+  const mainCtx = CI ? "ε" : CS ? "" : fkey(mainName, mainState);
+  const argState = (w, s) => {
+    const n = nodes[w], r = botS(n.callee);
+    funByName[n.callee].params.forEach((b, j) => { r[b] = SO.evalE(s, n.args[j]); });
+    return r;
+  };
+  const calleeCtx = (w, c, sArg) => CI ? "ε"   // sArg only needed for the functional approach
+    : CS ? [w, ...(c === "" ? [] : c.split(",").map(Number))].slice(0, k).join(",")
+    : fkey(nodes[w].callee, sArg);
+  const ctxLabel = c => CI ? "" : CS ? (c === "" ? "ε" : "⟨" + c.split(",").map(t => vname(+t)).join(",") + "⟩") : fLabels.get(c);
+  const bottomVal = i => CIN ? new Map([["ε", botS(nodes[i].fun)]]) : new Map();
+  const addTo = (m, c, s, ops) => { if (m.has(c)) { m.set(c, SO.join(m.get(c), s)); ops.join++; } else m.set(c, s); };
+  const retState = (s, X, r) => ({ ...s, [X]: "result" in r ? r.result : L.top }); // note: interval ⊥ is null
+  const afterContrib = (v1, exitVal, ops) => {   // ⟦v'⟧(c)[X ↦ ⟦w⟧(c'')(result)] for all reachable c
+    const cn = nodes[v1], out = new Map();
+    for (const [c, s] of S_x[v1]) {
+      const c2 = calleeCtx(v1, c, argState(v1, s));
+      const r = exitVal.get(c2);
+      if (r) { ops.t++; out.set(c, retState(s, cn.target, r)); }
+    }
+    return out;
+  };
+  let S_x = null; // the vector currently being read (set by equation/propagate)
+
+  const mainParams = funByName[mainName].params;
+  const mainTxt = mainParams.length ? `⊥[${mainParams.map(b => esc(b) + " ↦ " + SO.topTxt).join(", ")}]` : "⊥";
+  const ctxTxt = {
+    ci: "", cs: `, c = ${k === 1 ? "w" : `⟨w,c′⟩<sub>${k}</sub>`}`, fun: ", c = s<sub>w</sub><sup>c′</sup>",
+  }[ctxMode];
+  const E = {
+    dir: "forward", inter: true, ctxMode, k, funVars, mainName,
+    // functional approach: contexts are caller states, so a context can vanish from the right-hand
+    // side when the caller state grows – the equations are not monotone. The equation-based solvers
+    // therefore use the inequation reading s ⊑ ⟦v⟧(c) of the book, i.e. ⟦v⟧ := ⟦v⟧ ⊔ f_v(x).
+    accumulate: ctxMode === "fun",
+    init: i => bottomVal(i),
+    initProp: i => i === mainEntry ? new Map([[mainCtx, mainState]]) : bottomVal(i),
+    equation(i, x, ops) {
+      S_x = x;
+      const n = nodes[i];
+      if (n.kind === "entry") {
+        const out = new Map();
+        if (i === mainEntry) out.set(mainCtx, mainState);
+        for (const w of pred[i]) for (const [c, s] of x[w]) { ops.t++; const sa = argState(w, s); addTo(out, calleeCtx(w, c, sa), sa, ops); }
+        if (CIN && !out.size) out.set("ε", botS(n.fun));
+        return out;
+      }
+      if (n.kind === "aftercall") {
+        const out = afterContrib(n.call, x[exitOf[n.callee]], ops);
+        if (CIN && !out.size) out.set("ε", botS(n.fun));
+        return out;
+      }
+      const acc = new Map();
+      for (const p of pred[i]) for (const [c, s] of x[p]) addTo(acc, c, s, ops);
+      if (CIN && !acc.size) acc.set("ε", botS(n.fun));
+      const out = new Map();
+      for (const [c, s] of acc) { ops.t++; out.set(c, SO.tv(n, s)); }
+      return out;
+    },
+    deps: i => nodes[i].kind === "call" ? [...succ[i], nodes[i].after] : succ[i],
+    rowDeps: i => nodes[i].kind === "aftercall" ? [...pred[i], nodes[i].call] : pred[i],
+    propagate(i, x, ops) {
+      S_x = x;
+      const n = nodes[i];
+      if (n.kind === "call") {          // no-op node: pass arguments to the callee, local state to the after-call node
+        const toEntry = new Map();
+        for (const [c, s] of x[i]) { ops.t++; const sa = argState(i, s); addTo(toEntry, calleeCtx(i, c, sa), sa, ops); }
+        return [[entryOf[n.callee], toEntry], [n.after, afterContrib(i, x[exitOf[n.callee]], ops)]];
+      }
+      if (n.kind === "exit") return (callsTo[n.fun] || []).map(v1 => [nodes[v1].after, afterContrib(v1, x[i], ops)]);
+      const y = new Map();
+      for (const [c, s] of x[i]) { ops.t++; y.set(c, SO.tv(n, s)); }
+      return succ[i].map(j => [j, y]);
+    },
+    join: (a, b, ops) => { const r = new Map(a); for (const [c, s] of b) addTo(r, c, s, ops); return r; },
+    eq: (a, b) => a.size === b.size && [...a].every(([c, s]) => b.has(c) && SO.eq(s, b.get(c))),
+    widen: (old, y, mode, B) => { const r = new Map(); for (const [c, s] of y) r.set(c, SO.widen(old && old.get(c), s, mode, B)); return r; },
+    fmt(v, prev, show) {
+      if (CI && v.size) return SO.fmt(v.get("ε"), prev && prev.get("ε") || (lifted ? SO.bot(Object.keys(v.get("ε"))) : undefined), show);
+      if (CI) return unreachHtml(false);
+      if (!v.size) return `<span class="unreach${show && prev && prev.size ? " chg" : ""}">unreachable</span>`;
+      return [...v].map(([c, s]) => {
+        const p = prev && prev.get(c);
+        const isNew = show && prev && !p;
+        return `<span class="stline"><span class="ctx${isNew ? " chg" : ""}">${esc(ctxLabel(c))}</span> ${SO.fmtInline(s, p, show && !!prev && !!p)}</span>`;
+      }).join("");
+    },
+    constraint(i) {
+      const n = nodes[i];
+      const V = CI ? cv(i) : `${cv(i)}(c)`;
+      const J = CI ? `JOIN(${vname(i)})` : `JOIN(${vname(i)},c)`;
+      if (n.kind === "entry") {
+        const callers = pred[i];
+        const sws = callers.map(w => `s<sub>${vname(w)}</sub>${CI ? "" : "<sup>c′</sup>"} = ⊥[${funByName[n.fun].params.map((b, j) => `${esc(b)} ↦ eval(${cv(w)}${CI ? "" : "(c′)"}, ${esc(pp(nodes[w].args[j]))})`).join(", ")}]`);
+        let main;
+        if (i === mainEntry) main = `${CI ? cv(i) : `${cv(i)}(${esc(ctxLabel(mainCtx))})`} = ${mainTxt}` + (callers.length ? " ⊔ …" : "");
+        else if (!callers.length) main = `${V} = ${CIN ? "⊥" : "unreachable"} <i>(never called)</i>`;
+        else main = CI ? `${V} = ${callers.map(w => `s<sub>${vname(w)}</sub>`).join(" ⊔ ")}`
+          : `${V} = ⊔ { s<sub>w</sub><sup>c′</sup> | w ∈ {${callers.map(vname).join(",")}}${ctxTxt}, c′ ∈ Context }`;
+        return `${main}<br><span class="join">${sws.join("<br>")}</span>`;
+      }
+      if (n.kind === "aftercall") {
+        const v1 = n.call, w = exitOf[n.callee];
+        if (CI) return `${V} = ${cv(v1)}[${esc(n.target)} ↦ ${cv(w)}(result)]`;
+        const c2 = CS ? (k === 1 ? vname(v1) : `⟨${vname(v1)},c⟩<sub>${k}</sub>`) : `s<sub>${vname(v1)}</sub><sup>c</sup>`;
+        return `${V} = ${cv(v1)}(c)[${esc(n.target)} ↦ ${cv(w)}(${c2})(result)]<br><span class="join">unreachable if ${cv(v1)}(c) or ${cv(w)}(${c2}) is unreachable</span>`;
+      }
+      const ps = pred[i];
+      const joinTxt = ps.length ? `${J} = ${ps.map(p => CI ? cv(p) : `${cv(p)}(c)`).join(" ⊔ ")}` : `${J} = ⊥`;
+      return `${V} = ${SO.tvText(n, J)}${CIN ? "" : " <i>(unreachable if JOIN is)</i>"}<br><span class="join">${joinTxt}</span>`;
+    },
+    propConstraint(i) {
+      const n = nodes[i];
+      const X = CI ? xv(i) : `${xv(i)}(c)`;
+      if (n.kind === "entry") {
+        const callers = pred[i];
+        let lines = callers.map(w => `s<sub>${vname(w)}</sub>${CI ? "" : "<sup>c′</sup>"} ⊑ ${X}${CI ? "" : ctxTxt.replace("w", vname(w))}`);
+        if (i === mainEntry) lines.unshift(`${mainTxt} ⊑ ${CI ? xv(i) : `${xv(i)}(${esc(ctxLabel(mainCtx))})`} <i>(initial)</i>`);
+        return lines.join("<br>") || "<i>never called</i>";
+      }
+      if (n.kind === "aftercall") {
+        const v1 = n.call, w = exitOf[n.callee];
+        const c2 = CI ? "" : CS ? (k === 1 ? `(${vname(v1)})` : `(⟨${vname(v1)},c⟩<sub>${k}</sub>)`) : `(s<sub>${vname(v1)}</sub><sup>c</sup>)`;
+        return `${CI ? xv(v1) : `${xv(v1)}(c)`}[${esc(n.target)} ↦ ${xv(w)}${c2}(result)] ⊑ ${X}`;
+      }
+      const ps = pred[i];
+      const ineq = ps.length ? ps.map(p => `${tvn(p)}(${CI ? xv(p) : `${xv(p)}(c)`}) ⊑ ${X}`).join("<br>") : "<i>(no predecessors)</i>";
+      return `${ineq}<br><span class="join">${tvn(i)}(s) = ${SO.tvText(n, "s")}</span>`;
+    },
+    rowTitle: i => `abstract state before ${vname(i)}`,
+
+    // ---- (node, context)-pair level, used by the two worklist algorithms:
+    // constraint variables ⟦v⟧(c) (lattice Context × Node → lift(State)), so only pairs whose
+    // value changed are re-processed. Without context sensitivity there is just c = ε.
+    pairs: true,
+    pairLabel: (i, c) => CI ? vname(i) : `${vname(i)}${ctxLabel(c)}`,
+    initPairs(x) {   // W := all nodes, in the program's single initial context
+      if (lifted) return [[mainEntry, mainCtx]];   // with reachability: only the entry of main
+      const res = [];
+      for (const n of nodes) {
+        if (CI) res.push([n.idx, "ε"]);
+        else if (n.fun === mainName) res.push([n.idx, mainCtx]);
+      }
+      return res;
+    },
+    allPairs(x) { const res = []; x.forEach((m, i) => { for (const c of m.keys()) res.push([i, c]); }); return res; },
+    getState: (x, i, c) => x[i].get(c),
+    widenState: (old, y, mode, B) => SO.widen(old, y, mode, B),
+    joinState: (a, b, ops) => { ops.join++; return SO.join(a, b); },
+    eqState: (a, b) => SO.eq(a, b),
+    // right-hand side of ⟦v_i⟧(c); undefined = unreachable
+    pairEquation(i, c, x, ops) {
+      const n = nodes[i];
+      if (n.kind === "entry") {
+        let out = (i === mainEntry && c === mainCtx) ? mainState : undefined;
+        for (const w of pred[i]) for (const [c1, s] of x[w]) {
+          if (CS && calleeCtx(w, c1, null) !== c) continue;          // call strings: context known syntactically
+          ops.t++; const sa = argState(w, s);
+          if (!CS && calleeCtx(w, c1, sa) !== c) continue;           // functional: context = s_w
+          out = out ? (ops.join++, SO.join(out, sa)) : sa;
+        }
+        return out ?? (CIN ? botS(n.fun) : undefined);
+      }
+      if (n.kind === "aftercall") {
+        const s = x[n.call].get(c);
+        if (!s) return CIN ? botS(n.fun) : undefined;
+        const r = x[exitOf[n.callee]].get(calleeCtx(n.call, c, argState(n.call, s)));
+        if (!r) return CIN ? botS(n.fun) : undefined;
+        ops.t++; return retState(s, n.target, r);
+      }
+      let J;
+      for (const p of pred[i]) { const s = x[p].get(c); if (s) J = J ? (ops.join++, SO.join(J, s)) : s; }
+      if (!J) return CIN ? botS(n.fun) : undefined;
+      ops.t++; return SO.tv(n, J);
+    },
+    // pairs whose right-hand side reads ⟦v_i⟧(c)
+    pairDeps(i, c, x) {
+      const n = nodes[i];
+      if (n.kind === "call") {
+        const s = x[i].get(c);
+        return [[entryOf[n.callee], calleeCtx(i, c, argState(i, s))], [n.after, c]];
+      }
+      if (n.kind === "exit") {
+        const res = [];
+        for (const v1 of callsTo[n.fun] || []) for (const [c1, s1] of x[v1])
+          if (calleeCtx(v1, c1, argState(v1, s1)) === c) res.push([nodes[v1].after, c1]);
+        return res;
+      }
+      return succ[i].map(j => [j, c]);
+    },
+    // propagation: [j, c', contribution] with contribution ⊑ x_j(c')
+    pairPropagate(i, c, x, ops) {
+      const n = nodes[i], s = x[i].get(c);
+      if (!s) return [];
+      if (n.kind === "call") {
+        ops.t++; const sa = argState(i, s), c2 = calleeCtx(i, c, sa);
+        const res = [[entryOf[n.callee], c2, sa]];
+        const r = x[exitOf[n.callee]].get(c2);
+        if (r) { ops.t++; res.push([n.after, c, retState(s, n.target, r)]); }
+        return res;
+      }
+      if (n.kind === "exit") {
+        const res = [];
+        for (const v1 of callsTo[n.fun] || []) for (const [c1, s1] of x[v1])
+          if (calleeCtx(v1, c1, argState(v1, s1)) === c) { ops.t++; res.push([nodes[v1].after, c1, retState(s1, nodes[v1].target, s)]); }
+        return res;
+      }
+      ops.t++; const y = SO.tv(n, s);
+      return succ[i].map(j => [j, c, y]);
+    },
+  };
+  return E;
+}
+
+// ======================================================================
+// Fixpoint algorithms: each column is a pure function of the previous one
+// ======================================================================
+let S = null; // current session: { funs, fun, cfg, E, B, opts, cols, ... }
+const opsZero = () => ({ t: 0, join: 0, eq: 0, visits: 0 });
+const opsTotal = o => o.t + o.join + o.eq;
+
+function widenAt(i, old, y, phase) {
+  const { opts } = S;
+  if (phase === "main" && S.useWidening && (!opts.widening.endsWith("-lh") || S.cfg.loopHeads.has(i)))
+    return S.E.widen(old, y, opts.widening.replace("-lh", ""), S.B);
+  return y;
+}
+
+const isSimpleWL = a => a === "wl" || a === "wlr";
+const isProp = a => a === "prop" || a === "propr";
+const isLifted = a => a === "wlr" || a === "propr";
+const isWorklist = a => isSimpleWL(a) || isProp(a);
+const usePairs = () => S.E.pairs && isWorklist(S.algo);
+function initialColumn() {
+  const n = S.cfg.nodes.length;
+  const x = S.cfg.nodes.map((_, i) => isProp(S.algo) ? S.E.initProp(i) : S.E.init(i));
+  return { x, changed: new Set(), processed: null, processedCtx: null,
+           W: wlSort(usePairs() ? S.E.initPairs(x) : isLifted(S.algo) ? S.E.initW() : [...Array(n).keys()]), phase: "main", stepPhase: null, narrowCount: 0, note: "", done: false, ops: opsZero() };
+}
+// Reverse postorder (rPO) of a depth-first search from the start node (function entry, or the exit
+// for a backward analysis), following the dependency edges dep(v). Successors are visited
+// last-to-first so that a loop body is ordered before the code after the loop.
+function reversePostorder(cfg, fw) {
+  const { nodes, succ, pred } = cfg;
+  let next = i => {
+    const n = nodes[i];
+    const ds = fw ? [...succ[i]] : [...pred[i]];
+    if (fw && n.kind === "call") ds.push(n.after);
+    if (!fw && n.kind === "aftercall") ds.push(n.call);
+    return ds;
+  };
+  const seen = new Set(), post = [];
+  const dfs = r => {   // iterative DFS
+    const stack = [[r, next(r).reverse()]]; seen.add(r);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      if (top[1].length) { const j = top[1].shift(); if (!seen.has(j)) { seen.add(j); stack.push([j, next(j).reverse()]); } }
+      else { post.push(top[0]); stack.pop(); }
+    }
+  };
+  let order;
+  if (cfg.inter && fw) {
+    // one global order cannot put a shared callee between all of its call sites and their
+    // after-call nodes; so callees come before callers (post-order on the call graph from main),
+    // and each function's nodes in rPO of its own CFG (call → after-call, no call/return edges)
+    const funs = [...new Set(nodes.map(n => n.fun))];
+    const mainF = cfg.entryOf.main !== undefined ? "main" : funs[funs.length - 1];
+    const callees = f => [...new Set(nodes.filter(n => n.fun === f && n.kind === "call").map(n => n.callee))];
+    const fpost = [], fseen = new Set();
+    const fdfs = f => { fseen.add(f); for (const g of callees(f)) if (!fseen.has(g)) fdfs(g); fpost.push(f); };
+    fdfs(mainF);
+    for (const f of funs) if (!fseen.has(f)) fdfs(f);
+    const intra = i => { const n = nodes[i]; return n.kind === "call" ? [n.after] : n.kind === "exit" ? [] : [...succ[i]]; };
+    order = [];
+    for (const f of fpost) {
+      post.length = 0;
+      const nx = next; next = intra; dfs(cfg.entryOf[f]); next = nx;
+      for (const n of nodes) if (n.fun === f && !seen.has(n.idx)) { next = intra; dfs(n.idx); next = nx; }
+      order.push(...post.reverse());
+    }
+  } else {
+    const starts = fw ? nodes.filter(n => n.kind === "entry") : nodes.filter(n => n.kind === "exit");
+    dfs(starts[0].idx);
+    for (const n of nodes) if (!seen.has(n.idx)) dfs(n.idx);
+    order = post.reverse();
+  }
+  const rank = new Array(nodes.length);
+  order.forEach((i, k) => rank[i] = k);
+  return { order, rank };
+}
+const topoW = () => S.opts.order === "topo";
+// add to W: FIFO appends; topological order keeps W sorted by rank (FIFO among equal ranks)
+function wlAdd(W, w) {
+  if (!topoW()) { W.push(w); return; }
+  const r = S.rpo.rank[wNode(w)];
+  let k = W.length;
+  while (k > 0 && S.rpo.rank[wNode(W[k - 1])] > r) k--;
+  W.splice(k, 0, w);
+}
+const wlSort = W => topoW() ? W.map((w, k) => [w, k]).sort((a, b) => (S.rpo.rank[wNode(a[0])] - S.rpo.rank[wNode(b[0])]) || a[1] - b[1]).map(a => a[0]) : W;
+
+// W entries are node indices, or [node, context] pairs for context-sensitive worklists
+const wNode = w => Array.isArray(w) ? w[0] : w;
+const wLabel = w => Array.isArray(w) ? S.E.pairLabel(w[0], w[1]) : vname(w);
+const pairKey = (i, c) => i + "|" + c;
+
+function nextPairStep(col, phase, ops) {
+  const { E, algo } = S;
+  const x = col.x.slice(), changed = new Set();
+  const W = col.W.slice(), inW = new Set(W.map(([i, c]) => pairKey(i, c)));
+  const [i, c] = W.shift(); ops.visits++;
+  const update = (j, cj, z) => {
+    const m = new Map(x[j]); m.set(cj, z); x[j] = m; changed.add(j);
+  };
+  if (isSimpleWL(algo)) {
+    const old = E.getState(x, i, c);
+    let y = E.pairEquation(i, c, x, ops);
+    if (y !== undefined) {
+      if (E.accumulate && old !== undefined) y = E.joinState(old, y, ops);
+      y = widenAtState(i, old, y, phase);
+      ops.eq++;
+      if (old === undefined || !E.eqState(y, old)) {
+        update(i, c, y);
+        for (const [j, cj] of E.pairDeps(i, c, x)) if (!inW.has(pairKey(j, cj))) { wlAdd(W, [j, cj]); inW.add(pairKey(j, cj)); }
+      }
+    }
+  } else {
+    for (const [j, cj, y] of E.pairPropagate(i, c, x, ops)) {
+      const old = E.getState(x, j, cj);
+      let z = old === undefined ? y : E.joinState(old, y, ops);
+      z = widenAtState(j, old, z, phase);
+      ops.eq++;
+      if (old === undefined || !E.eqState(z, old)) {
+        update(j, cj, z);
+        if (!inW.has(pairKey(j, cj))) { wlAdd(W, [j, cj]); inW.add(pairKey(j, cj)); }
+      }
+    }
+  }
+  return { x, changed, W, processed: i, processedCtx: c };
+}
+function widenAtState(i, old, y, phase) {
+  const { opts } = S;
+  if (phase === "main" && S.useWidening && (!opts.widening.endsWith("-lh") || S.cfg.loopHeads.has(i)))
+    return S.E.widenState(old, y, opts.widening.replace("-lh", ""), S.B);
+  return y;
+}
+
+function nextColumn(col) {
+  if (col.done) return null;
+  const { E, algo, opts } = S;
+  const n = S.cfg.nodes.length;
+  const old = col.x, x = old.slice(), changed = new Set(), ops = { ...col.ops };
+  let W = col.W.slice(), phase = col.phase, processed = null, processedCtx = null, note = "", done = false, narrowCount = col.narrowCount;
+  const narrowing = S.useWidening && opts.narrow > 0 && !isProp(algo);
+  const isWL = isWorklist(algo);
+  const rhs = (i, xs, ops) => { const y = E.equation(i, xs, ops); return E.accumulate ? E.join(xs[i], y, ops) : y; };
+
+  if (usePairs()) {
+    const r = nextPairStep(col, phase, ops);
+    for (let i = 0; i < n; i++) x[i] = r.x[i];
+    r.changed.forEach(i => changed.add(i)); W = r.W; processed = r.processed; processedCtx = r.processedCtx;
+  } else if (algo === "naive") {
+    for (let i = 0; i < n; i++) {
+      ops.visits++;
+      x[i] = widenAt(i, old[i], rhs(i, old, ops), phase);
+      ops.eq++; if (!E.eq(x[i], old[i])) changed.add(i);
+    }
+  } else if (algo === "rr") {
+    for (let i = 0; i < n; i++) {
+      ops.visits++;
+      const y = widenAt(i, x[i], rhs(i, x, ops), phase);
+      ops.eq++; if (!E.eq(y, x[i])) { x[i] = y; changed.add(i); }
+    }
+  } else if (isSimpleWL(algo)) {
+    const i = W.shift(); processed = i; ops.visits++;
+    const y = widenAt(i, x[i], rhs(i, x, ops), phase);
+    ops.eq++;
+    if (!E.eq(y, x[i])) { x[i] = y; changed.add(i); for (const d of E.deps(i)) if (!W.includes(d)) wlAdd(W, d); }
+  } else { // propagation worklist (SPA §5.10)
+    const i = W.shift(); processed = i; ops.visits++;
+    for (const [j, y] of E.propagate(i, x, ops)) {
+      const z = widenAt(j, x[j], E.join(x[j], y, ops), phase);
+      ops.eq++;
+      if (!E.eq(z, x[j])) { x[j] = z; changed.add(j); if (!W.includes(j)) wlAdd(W, j); }
+    }
+  }
+
+  const stepPhase = phase;
+  if (phase === "narrow") narrowCount++;
+  if (!isWL) {
+    if (changed.size === 0) {
+      if (phase === "main" && narrowing) { phase = "narrow"; note = "widening converged → narrowing"; }
+      else { done = true; note = phase === "narrow" ? "narrowing stable ✓" : "fixpoint ✓"; }
+    } else if (phase === "narrow" && narrowCount >= opts.narrow) { done = true; note = `stop after ${opts.narrow} narrowing step${opts.narrow > 1 ? "s" : ""}`; }
+  } else {
+    if (W.length === 0) {
+      if (phase === "main" && narrowing) {
+        phase = "narrow";
+        W = wlSort(usePairs() ? E.allPairs(x) : algo === "wlr" ? [...Array(n).keys()].filter(i => !isU(x[i])) : [...Array(n).keys()]);
+        note = algo === "wlr" ? "W = ∅ → narrowing, W := reachable nodes" : "W = ∅ → narrowing, W := V";
+      }
+      else { done = true; note = "W = ∅ ✓"; }
+    } else if (phase === "narrow" && narrowCount >= opts.narrow * n) { done = true; note = "narrowing budget used"; }
+  }
+  return { x, changed, processed, processedCtx, W, phase, stepPhase, narrowCount, note, done, ops };
+}
+
+const RUN_CAP = { naive: 150, rr: 150, wl: 3000, wlr: 3000, prop: 3000, propr: 3000 };
+function runSilently(algo, order) {
+  const saved = S.algo, savedE = S.E, savedOrder = S.opts.order;
+  S.algo = algo; S.E = makeEngine(algo); if (order) S.opts.order = order;
+  let col = initialColumn(), steps = 0;
+  while (!col.done && steps < RUN_CAP[algo]) { col = nextColumn(col); steps++; }
+  S.algo = saved; S.E = savedE; S.opts.order = savedOrder;
+  return { steps, ops: col.ops, done: col.done };
+}
+
+// ======================================================================
+// Session setup
+// ======================================================================
+const $ = id => document.getElementById(id);
+
+function collectVars(fun) {
+  const vs = [...fun.params];
+  const walk = ss => ss.forEach(s => {
+    if (s.k === "var") s.names.forEach(v => { if (!vs.includes(v)) vs.push(v); });
+    if (s.k === "assign" && !vs.includes(s.x)) vs.push(s.x);
+    if (s.then) walk(s.then); if (s.els) walk(s.els); if (s.body) walk(s.body);
+  });
+  walk(fun.body);
+  return vs;
+}
+
+function readOpts() {
+  return { widening: $("widSel").value, narrow: Math.max(0, parseInt($("narrowIn").value || "0", 10)), varTop: $("varTop").checked, order: $("orderSel").value,
+           scope: $("scopeSel").value, ctx: $("ctxSel").value, k: Math.max(1, parseInt($("kIn").value || "1", 10)) };
+}
+
+function buildSession(keepFun) {
+  $("err").textContent = "";
+  let funs;
+  try { funs = parse($("src").value); }
+  catch (e) { $("err").textContent = e.message; $("srcbox").open = true; setStatus("Parse error: " + e.message, "err"); return; }
+  const inter = $("scopeSel").value === "inter";
+  const prevFun = keepFun ? $("funSel").value : null;
+  $("funSel").innerHTML = funs.map(f => `<option>${esc(f.name)}</option>`).join("");
+  const fun = funs.find(f => f.name === prevFun) || funs.find(f => f.name === "main") || funs[0];
+  $("funSel").value = fun.name;
+  $("funSel").parentElement.style.display = funs.length > 1 && !inter ? "" : "none";
+  const tr = f => $("insAssert").checked ? { ...f, body: insertAsserts(f.body) } : f;
+  S = { funs, fun, inter, funsT: funs.map(tr) };
+  try { S.cfg = buildCFG(inter ? S.funsT : [tr(fun)], inter); }
+  catch (e) { $("err").textContent = e.message; $("srcbox").open = true; setStatus("Error: " + e.message, "err"); S = null; $("cfg").innerHTML = ""; $("tbl").innerHTML = ""; return; }
+  S.consts = collectConsts(funs);
+  S.B = [-Infinity, ...S.consts, Infinity];
+  drawCFG();
+  restart();
+}
+
+function restart() {
+  if (!S) return;
+  syncControls();
+  const ana = $("anaSel").value;
+  S.ana = ana; S.algo = $("algSel").value; S.opts = readOpts();
+  S.E = makeEngine(S.algo);
+  S.rpo = reversePostorder(S.cfg, S.E.dir === "forward");
+  S.useWidening = ana === "interval" && S.opts.widening !== "none";
+  S.cols = [initialColumn()];
+  S.selCol = null;
+  S.compare = null;
+  renderInfo(); renderTable(); highlightCFG(); updateButtons();
+  setStatus(S.algo === "prop" ? "Initial values x₀. Press Step ▶ (or →)."
+    : S.algo === "propr" ? `Initial values x₀: only the ${S.inter ? "main entry" : S.E.dir === "forward" ? "entry" : "exit"} is reachable; W = {${S.cols[0].W.map(wLabel).join(", ")}}. Press Step ▶ (or →).`
+    : S.algo === "wlr" ? `f₀ = unreachable for all constraint variables; W = {${S.cols[0].W.map(wLabel).join(", ")}}. Press Step ▶ (or →).`
+    : "f₀ = ⊥ for all constraint variables. Press Step ▶ (or →).", "");
+}
+
+function makeEngine(algo) {
+  const ana = S.ana, lifted = isLifted(algo);
+  if (S.inter) {
+    const SO = makeMapStateOps({ interval: IntervalL, sign: SignL, const: ConstL }[ana], S.opts);
+    return interEngine(SO, S.cfg, S.funsT, S.opts.ctx, S.opts.k, lifted);
+  }
+  const vars = collectVars(S.fun);
+  const SO = ana === "live" ? makeLiveStateOps(vars) : makeMapStateOps({ interval: IntervalL, sign: SignL, const: ConstL }[ana], S.opts);
+  return intraEngine(SO, S.cfg, vars, ana === "live" ? "backward" : "forward", lifted);
+}
+
+// show/hide option controls depending on the current selection
+function syncControls() {
+  const ana = $("anaSel").value, inter = $("scopeSel").value === "inter";
+  $("intervalOpts").style.display = ana === "interval" ? "" : "none";
+  $("varTopLbl").style.display = ana === "live" ? "none" : "";
+  $("interOpts").style.display = inter ? "" : "none";
+  $("kLbl").style.display = inter && $("ctxSel").value === "cs" ? "" : "none";
+  $("anaSel").querySelector('option[value="live"]').disabled = inter;
+  $("narrowIn").disabled = isProp($("algSel").value);
+  $("orderLbl").style.display = isWorklist($("algSel").value) ? "" : "none";
+}
+
+// ======================================================================
+// Rendering: CFG
+// ======================================================================
+const SVGNS = "http://www.w3.org/2000/svg";
+let zoom = 1;
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+function drawCFG() {
+  const svg = $("cfg"); svg.innerHTML = "";
+  const { nodes, edges, width, height } = S.cfg;
+  svg.style.background = "";
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  applyZoom();
+  const defs = el("defs", {}, svg);
+  for (const [id, col] of [["normal", "#556"], ["call", "#2b6cb0"], ["ret", "#c05621"]]) {
+    const mk = el("marker", { id: "arrow-" + id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: col }, mk);
+  }
+  if (S.cfg.inter) for (const fb of S.cfg.funBoxes) {
+    el("rect", { x: fb.x - 12, y: MARGIN - 4, width: fb.w + 24, height: height - 2 * MARGIN + 8, rx: 8, class: "funbox" }, svg);
+    const t = el("text", { x: fb.x - 6, y: MARGIN + 12, class: "funlabel" }, svg); t.textContent = fb.name;
+  }
+  const gE = el("g", {}, svg), gN = el("g", {}, svg);
+  for (const e of edges) {
+    const f = e.from, t = e.to;
+    let d, lp;
+    if (e.type === "call") {        // call node → callee entry
+      const toLeft = t.x < f.x;
+      const s0 = [f.x + (toLeft ? -f.w / 2 : f.w / 2), f.y + NODE_H / 2], e0 = [t.x, t.y];
+      const dx = toLeft ? -70 : 70;
+      d = `M${s0} C${s0[0] + dx},${s0[1]} ${e0[0]},${e0[1] - 70} ${e0[0]},${e0[1]}`;
+    } else if (e.type === "ret") {  // callee exit → after-call node
+      const fromRight = f.x > t.x;
+      const s0 = [f.x, f.y + NODE_H], e0 = [t.x + (fromRight ? t.w / 2 : -t.w / 2), t.y + NODE_H / 2];
+      d = `M${s0} C${s0[0]},${s0[1] + 70} ${e0[0] + (fromRight ? 70 : -70)},${e0[1]} ${e0[0]},${e0[1]}`;
+    } else if (e.pts === "self") {
+      const x = f.x + f.w / 2, y = f.y;
+      d = `M${x},${y + 8} C${x + 40},${y + 8} ${x + 40},${y - 22} ${f.x + f.w / 2 - 12},${y}`; lp = [x + 22, y - 12];
+    } else {
+      const start = e.side === "right" ? [f.x + f.w / 2, f.y + NODE_H / 2] : [f.x, f.y + NODE_H];
+      const end = e.endSide === "left" ? [t.x - t.w / 2, t.y + NODE_H / 2] : [t.x, t.y];
+      const pts = [start, ...e.pts, end];
+      d = "M" + pts.map(p => p.join(",")).join(" L");
+      const [a, b] = [pts[0], pts[1]]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const k = Math.min(16, len / 2);
+      lp = [a[0] + (b[0] - a[0]) * k / len, a[1] + (b[1] - a[1]) * k / len];
+      if (e.side === "right") lp = [lp[0] - 2, lp[1] - 5]; else lp = [lp[0] + (b[0] < a[0] ? -30 : 7), lp[1] + 4];
+    }
+    el("path", { d, class: "edge " + e.type, "marker-end": e.type === "special" ? "" : `url(#arrow-${e.type})` }, gE);
+    if (e.label && f.kind === "cond") { const tx = el("text", { x: lp[0], y: lp[1], class: "elabel" }, gE); tx.textContent = e.label; }
+  }
+  for (const n of nodes) {
+    const kcls = n.kind === "cond" ? "k-cond" : n.kind === "assert" ? "k-assert" : (n.kind === "call" || n.kind === "aftercall") ? "k-call" : (n.kind === "entry" || n.kind === "exit") ? "k-entry" : "k-stmt";
+    const g = el("g", { class: `node ${kcls}`, "data-idx": n.idx }, gN);
+    el("rect", { x: n.x - n.w / 2, y: n.y, width: n.w, height: NODE_H, rx: n.kind === "entry" || n.kind === "exit" ? 15 : n.kind === "cond" ? 9 : 3 }, g);
+    const t = el("text", { x: n.x - n.w / 2 + PADX, y: n.y + NODE_H / 2 + 4.5 }, g);
+    const t1 = el("tspan", { class: "vname" }, t); t1.textContent = vname(n.idx);
+    const t2 = el("tspan", { dx: 9 }, t); t2.textContent = n.label;
+    const title = el("title", {}, g); title.textContent = `${vname(n.idx)}: ${n.label}`;
+    g.addEventListener("mouseenter", () => setHover(n.idx));
+    g.addEventListener("mouseleave", () => setHover(null));
+    g.addEventListener("click", () => { const r = document.querySelector(`#tbl tr[data-idx="${n.idx}"]`); if (r) r.scrollIntoView({ block: "nearest" }); });
+  }
+}
+function applyZoom() {
+  if (!S) return;
+  const svg = $("cfg");
+  svg.setAttribute("width", S.cfg.width * zoom); svg.setAttribute("height", S.cfg.height * zoom);
+  $("zoomLbl").textContent = Math.round(zoom * 100) + "%";
+}
+
+function currentCol() { return S.cols[S.selCol ?? S.cols.length - 1]; }
+
+function highlightCFG() {
+  const col = currentCol();
+  const inW = new Set(isWorklist(S.algo) && !col.done ? col.W.map(wNode) : []);
+  document.querySelectorAll("#cfg .node").forEach(g => {
+    const i = +g.dataset.idx;
+    g.classList.toggle("changed", col.changed.has(i));
+    g.classList.toggle("proc", col.processed === i);
+    g.classList.toggle("inwl", inW.has(i));
+  });
+}
+
+function setHover(idx) {
+  document.querySelectorAll("#cfg .node").forEach(g => { g.classList.remove("hover", "dep"); });
+  document.querySelectorAll("#tbl tr.hover, #tbl tr.dep").forEach(r => r.classList.remove("hover", "dep"));
+  if (idx === null || !S) return;
+  const deps = S.E.rowDeps(idx);
+  const g = document.querySelector(`#cfg .node[data-idx="${idx}"]`); if (g) g.classList.add("hover");
+  for (const d of deps) { const gd = document.querySelector(`#cfg .node[data-idx="${d}"]`); if (gd) gd.classList.add("dep"); const rd = document.querySelector(`#tbl tr[data-idx="${d}"]`); if (rd) rd.classList.add("dep"); }
+  const r = document.querySelector(`#tbl tr[data-idx="${idx}"]`); if (r) r.classList.add("hover");
+}
+
+// ======================================================================
+// Rendering: info panel and table
+// ======================================================================
+function renderInfo() {
+  const { ana, algo, opts } = S;
+  const vars = S.inter ? [] : collectVars(S.fun);
+  const fw = S.E.dir === "forward";
+  const algoTxt = {
+    naive: "<b>Naive fixpoint iteration</b>: x<sub>i+1</sub> = f(x<sub>i</sub>) — every column applies all constraint functions to the previous column.",
+    rr: "<b>Round-robin</b>: each column is one round <span class='m'>for i := 1…n do x<sub>i</sub> := f<sub>i</sub>(x<sub>1</sub>,…,x<sub>n</sub>)</span>, using values already updated in the same round.",
+    wl: `<b>Simple worklist</b>: W := {v₁,…,vₙ}; each column removes the first node v<sub>i</sub> from W, computes y := f<sub>i</sub>(x); if y ≠ x<sub>i</sub> then x<sub>i</sub> := y and dep(v<sub>i</sub>) = ${fw ? "succ" : "pred"}(v<sub>i</sub>)${S.inter ? " (for call nodes also the after-call node)" : ""} is added to W. Uses equations ⟦v⟧ = t<sub>v</sub>(JOIN(v)).`,
+    wlr: `<b>Worklist with reachability</b> (TIP: <code>WorklistFixpointSolverWithReachability</code>): the lattice is lifted, State<sub>⊥</sub> = lift(State), whose new bottom <i>unreachable</i> is different from the state ⊥ (“reachable, all variables ⊥”). All ⟦v⟧ start as unreachable and W := {${S.inter ? "entry of main" : fw ? "entry" : "exit"}} only. The ${S.inter ? "main entry" : fw ? "entry" : "exit"} is always reachable (lift(⊥)${S.inter ? ", parameters ↦ ⊤" : ""}); every transfer function is strict: t(unreachable) = unreachable, and JOIN only takes reachable ${fw ? "predecessors" : "successors"}. Otherwise like the simple worklist: if y ≠ x<sub>i</sub> then x<sub>i</sub> := y and dep(v<sub>i</sub>) is added to W — so nodes are first processed once they are reached, and code that is never reached is never processed.${S.useWidening && opts.narrowing ? " Narrowing re-evaluates only reachable nodes." : ""}`,
+    propr: `<b>Propagation with reachability</b> (TIP: <code>WorklistFixpointPropagationSolver</code>, which extends the worklist solver with reachability): the propagation algorithm on the lifted lattice lift(State). Initially only x<sub>${S.inter ? "entry of main" : fw ? "entry" : "exit"}</sub> = lift(⊥)${S.inter ? " (parameters ↦ ⊤)" : ""} is reachable, all other x<sub>j</sub> = unreachable, and W := {${S.inter ? "entry of main" : fw ? "entry" : "exit"}}. Each column removes v<sub>i</sub> from W, computes y := t<sub>v<sub>i</sub></sub>(x<sub>i</sub>) and for each v<sub>j</sub> ∈ dep(v<sub>i</sub>): z := x<sub>j</sub> ⊔ y (unreachable ⊔ y = y, no join needed); if z ≠ x<sub>j</sub> then x<sub>j</sub> := z, W.add(v<sub>j</sub>). Compared to §5.10, nodes are only processed once something has been propagated to them.${S.useWidening ? " Widening is applied to z at the target node; no narrowing." : ""}`,
+    prop: `<b>Propagation worklist</b> (§5.10): x<sub>i</sub> is the state ${fw ? "<i>before</i>" : "<i>after</i>"} v<sub>i</sub> (inequations). Each column removes v<sub>i</sub> from W, computes y := t<sub>v<sub>i</sub></sub>(x<sub>i</sub>) and for each v<sub>j</sub> ∈ dep(v<sub>i</sub>): z := x<sub>j</sub> ⊔ y; if z ≠ x<sub>j</sub> then x<sub>j</sub> := z, W.add(v<sub>j</sub>).${S.inter ? " Call nodes propagate to the callee entry (s<sub>w</sub>) and to their after-call node; exit nodes to the after-call nodes of all calls." : ""}${S.useWidening ? " Widening is applied to z at the target node; no narrowing." : ""}`,
+  }[algo];
+  const orderTxt = isWorklist(algo) ? (opts.order === "topo"
+    ? ` <b>W order: topological</b> — W is a priority queue that always hands out the node earliest in reverse postorder (rPO) of a depth-first search ${S.inter ? " of each function's CFG (call → after-call), with callees ordered before their callers (post-order on the call graph from main), so a callee is processed before the after-call nodes that read its result" : ` from the ${fw ? "entry" : "exit along the backward edges"}`}; loop bodies come before the code after the loop. Order: ${S.rpo.order.map(vname).join(" ")}.`
+    : ` <b>W order: FIFO</b> — W.removeNext() takes the oldest entry; nodes already in W are not added again.`) : "";
+  let lat;
+  if (ana === "interval") lat = `Lattice: State = Var → Interval, Interval = lift({[l,h] | l ≤ h}) — infinite height.`;
+  else if (ana === "sign") lat = `Lattice: State = Var → Sign, Sign = {⊥, -, 0, +, ⊤}.`;
+  else if (ana === "const") lat = `Lattice: State = Var → flat(ℤ).`;
+  else lat = `Lattice: (𝒫({${vars.join(",")}}), ⊆), backward analysis — ⟦v⟧ = live variables <i>before</i> v.`;
+  if (S.inter) {
+    const st = lat.replace("Lattice: ", "").replace(/\.$/, "").replace(/ — infinite height/, "");
+    const cfgTxt = "Interprocedural CFG (§8.1): calls X = f(E…) are split into a call node and an after-call node (dashed special edge, not in succ/pred); blue edges: call → entry, orange: exit → after-call; return E becomes result = E.";
+    const fv = S.E.funVars;
+    const varsTxt = Object.keys(fv).map(f => `${f}: {${fv[f].join(",")}}`).join("; ");
+    lat = ({
+      ci: `<b>Context insensitive</b>: lattice State<sup>n</sup>, ${st}. Each state only has the variables of its function (${esc(varsTxt)}).`,
+      cs: `<b>Call strings</b> (k = ${opts.k}): lattice (Context → lift(State))<sup>n</sup>, Context = Call<sup>≤${opts.k}</sup>, ${st}. A row lists the reachable contexts (ε = called from the program start, ⟨w,…⟩ = top-most call sites); missing contexts are <i>unreachable</i>.`,
+      fun: `<b>Functional approach</b>: lattice (State → lift(State))<sup>n</sup>; a context is the abstract entry state of the function, written ⊥[b↦…]. ${st}. <i>Since a context disappears from the right-hand side when the caller's state grows, the equations are not monotone; naive, round-robin and simple worklist therefore update ⟦v⟧ := ⟦v⟧ ⊔ f<sub>v</sub>(x) (the inequation reading s ⊑ ⟦v⟧(c) of the book), which the propagation algorithm does by construction.</i>`,
+    })[opts.ctx] + "<br>" + cfgTxt;
+  }
+  let wid = "";
+  if (ana === "interval") {
+    const Btxt = "{" + S.B.map(fmtNum).join(", ") + "}";
+    const lh = opts.widening.endsWith("-lh");
+    const lhTxt = lh ? ` <i>Applied only at loop heads (${[...S.cfg.loopHeads].map(vname).join(", ") || "none"}); all other nodes use plain f<sub>v</sub>.</i>` : "";
+    if (opts.widening.startsWith("omega")) wid = `<br><b>Widening</b> (simple): iterate ω∘f, where ω applies ω′([l,h]) = [max{i∈B | i≤l}, min{i∈B | h≤i}] to every interval. B = <span class="m">${esc(Btxt)}</span>.${lhTxt}`;
+    else if (opts.widening.startsWith("nabla")) wid = `<br><b>Widening</b> (traditional): x<sub>i+1</sub> = x<sub>i</sub> ∇ f(x<sub>i</sub>), with [l₁,h₁] ∇′ [l₂,h₂] = [l₁≤l₂ ? l₁ : max{i∈B | i≤l₂}, h₂≤h₁ ? h₁ : min{i∈B | h₂≤i}]. B = <span class="m">${esc(Btxt)}</span>.${lhTxt}`;
+    else wid = `<br><span class="muted">No widening: the naive iteration need not terminate on loops (infinite-height lattice).</span>`;
+    if (S.cfg.nodes.some(n => n.kind === "assert"))
+      wid += `<br><b>assert</b> (control sensitivity, §7.1): assert(X &gt; E): ⟦v⟧ = JOIN(v)[X ↦ gt(JOIN(v)(X), eval(JOIN(v),E))], gt([l₁,h₁],[l₂,h₂]) = [l₁,h₁] if l₂ &lt; l₁; [l₂+1,h₁] if l₁ ≤ l₂ &lt; h₁; ⊥ otherwise. Analogously lt (E &gt; X), le / ge (negations), ⊓ (X == E), neq (!(X == E)); other conditions: JOIN(v).`;
+    if (opts.widening !== "none" && opts.narrow > 0) wid += ` Then up to ${opts.narrow} narrowing step${opts.narrow > 1 ? "s" : ""} f(f<sub>ω</sub>), f²(f<sub>ω</sub>), …`;
+  }
+  if (S.inter && opts.ctx !== "ci" && isWorklist(algo))
+    wid += `<br><i>Context sensitive: the worklist contains (node, context) pairs, i.e. constraint variables ⟦v⟧(c) of the equivalent lattice Context × Node → lift(State); only pairs whose value changed are processed again.</i>`;
+  let cmp = "";
+  if (S.compare) {
+    const names = { naive: "Naive", rr: "Round-robin", wl: "Simple worklist", wlr: "Worklist with reachability", prop: "Propagation worklist", propr: "Propagation with reachability" };
+    const best = Math.min(...S.compare.filter(r => r.done).map(r => opsTotal(r.ops)));
+    cmp = `<div id="cmp"><b>Comparison</b> (same analysis, widening and context settings; t = transfer-function applications on a state, ⊔ = joins of two states, = = equality tests):
+      <table><tr><th>algorithm</th><th>steps</th><th>node visits</th><th>t</th><th>⊔</th><th>=</th><th>total</th><th></th></tr>` +
+      S.compare.map(r => `<tr class="${r.done && opsTotal(r.ops) === best ? "best" : ""}"><td>${names[r.algo]}${r.order ? ` <span class="muted">(${r.order === "topo" ? "rPO" : "FIFO"})</span>` : ""}</td><td>${r.steps}</td><td>${r.ops.visits}</td><td>${r.ops.t}</td><td>${r.ops.join}</td><td>${r.ops.eq}</td><td><b>${opsTotal(r.ops)}</b></td><td>${r.done ? "✓" : "no fixpoint (cap)"}</td></tr>`).join("") +
+      `</table></div>`;
+  }
+  $("info").innerHTML = `${lat} ${algoTxt}${orderTxt}${wid}${cmp}
+    <br><span class="muted">Hover a row or node to see its dependencies · click a column header to inspect that step in the CFG · keys: <span class="kbd">→</span>/<span class="kbd">Space</span> step, <span class="kbd">←</span> back, <span class="kbd">C</span> toggle constraints, <span class="kbd">H</span> hide unchanged cells, <span class="kbd">I</span> show/hide this explanation.</span>`;
+}
+
+function colHeaderSub(col, k) {
+  const { algo, opts, ana } = S;
+  if (k === 0) return isProp(algo) ? "initial" : algo === "wlr" ? "unreachable" : "⊥";
+  const procLbl = c => c.processedCtx != null ? S.E.pairLabel(c.processed, c.processedCtx) : vname(c.processed);
+  if (isWorklist(algo)) return `process ${esc(procLbl(col))}` + (col.stepPhase === "narrow" ? " (narrow)" : "");
+  if (col.stepPhase === "narrow") return "narrow: f";
+  let base = algo === "rr" ? "round" : "f";
+  if (ana === "interval" && opts.widening.startsWith("omega")) base = algo === "rr" ? "round ω" : "ω∘f";
+  if (ana === "interval" && opts.widening.startsWith("nabla")) base = algo === "rr" ? "round ∇" : "x ∇ f(x)";
+  return base;
+}
+
+function renderTable() {
+  const { cols, cfg, E } = S;
+  const prop = isProp(S.algo);
+  const sel = S.selCol ?? cols.length - 1;
+  const n = cfg.nodes.length;
+  let h = `<thead><tr><th class="rowlabel"></th><th class="cons">constraint</th>`;
+  cols.forEach((c, k) => { h += `<th data-col="${k}" class="${k === sel ? "sel" : ""} ${c.done ? "done" : ""}">f<sub>${k}</sub></th>`; });
+  h += `</tr><tr class="sub"><th class="rowlabel"></th><th class="cons"></th>`;
+  cols.forEach((c, k) => {
+    const note = c.note ? `<br><span class="note ${c.done ? "" : "phase"}">${esc(c.note)}</span>` : "";
+    h += `<th data-col="${k}" class="${k === sel ? "sel" : ""}">${colHeaderSub(c, k)}${note}</th>`;
+  });
+  h += `</tr></thead><tbody>`;
+  for (let i = 0; i < n; i++) {
+    const lbl = prop ? xv(i) : cv(i);
+    const ttl = (prop ? E.rowTitle(i) + ": " : "") + `${vname(i)}: ${cfg.nodes[i].label}`;
+    h += `<tr data-idx="${i}"><td class="rowlabel" title="${esc(ttl)}">${lbl}</td><td class="cons">${prop ? E.propConstraint(i) : E.constraint(i)}</td>`;
+    cols.forEach((c, k) => {
+      const prev = k > 0 ? cols[k - 1].x[i] : null;
+      let cls = k === 0 ? "" : c.changed.has(i) ? "upd" : "same";
+      if (c.processed === i) cls += " proc";
+      if (k === sel) cls += " sel";
+      h += `<td class="${cls}"><div>${E.fmt(c.x[i], prev, k > 0)}</div></td>`;
+    });
+    h += `</tr>`;
+  }
+  if (isWorklist(S.algo)) {
+    h += `<tr class="wlrow"><td class="rowlabel">W</td><td class="cons"><i>worklist after the step</i></td>`;
+    cols.forEach((c, k) => { h += `<td class="${k === sel ? "sel" : ""}">${c.W.length ? esc(c.W.map(wLabel).join(" ")) : "∅"}</td>`; });
+    h += `</tr>`;
+  }
+  h += `<tr class="opsrow"><td class="rowlabel">#ops</td><td class="cons"><i>cumulative: t = transfer applications, ⊔ = joins, = = equality tests</i></td>`;
+  cols.forEach((c, k) => { const o = c.ops; h += `<td class="${k === sel ? "sel" : ""}">t ${o.t}<br>⊔ ${o.join}<br>= ${o.eq}<br><b>Σ ${opsTotal(o)}</b></td>`; });
+  h += `</tr>`;
+  h += `</tbody>`;
+  const tbl = $("tbl"); tbl.innerHTML = h;
+  // sticky offset for constraint column
+  layoutStickyTable();
+  tbl.querySelectorAll("thead th[data-col]").forEach(th => th.addEventListener("click", () => {
+    const k = +th.dataset.col; S.selCol = (k === cols.length - 1 || k === S.selCol) ? null : k; renderTable(); highlightCFG();
+  }));
+  tbl.querySelectorAll("tbody tr[data-idx]").forEach(tr => {
+    tr.addEventListener("mouseenter", () => setHover(+tr.dataset.idx));
+    tr.addEventListener("mouseleave", () => setHover(null));
+  });
+}
+
+// sticky offsets depend on the rendered sizes (and thus on the table zoom)
+function layoutStickyTable() {
+  const tbl = $("tbl"); const first = tbl.querySelector("th.rowlabel"); if (!first) return;
+  const lw = first.offsetWidth;
+  tbl.querySelectorAll(".cons").forEach(c => c.style.left = lw + "px");
+  const h1 = tbl.querySelector("thead tr").offsetHeight;
+  tbl.querySelectorAll("thead tr.sub th").forEach(th => th.style.top = h1 + "px");
+}
+
+let tzoom = 1;
+function applyTableZoom() {
+  $("tbl").style.setProperty("--tz", tzoom);
+  $("tzLbl").textContent = Math.round(tzoom * 100) + "%";
+  layoutStickyTable();
+}
+
+function scrollTableRight() { const w = $("tablewrap"); w.scrollLeft = w.scrollWidth; }
+
+// ======================================================================
+// Controls
+// ======================================================================
+function setStatus(msg, cls) { const s = $("status"); s.textContent = msg; s.className = cls || ""; }
+function updateButtons() {
+  const last = S && S.cols[S.cols.length - 1];
+  $("cmpBtn").disabled = !S;
+  $("stepBtn").disabled = !S || last.done;
+  $("runBtn").disabled = !S || last.done;
+  $("backBtn").disabled = !S || S.cols.length <= 1;
+}
+function describeLast() {
+  const c = S.cols[S.cols.length - 1], k = S.cols.length - 1;
+  const o = c.ops, opsTxt = ` [t ${o.t}, ⊔ ${o.join}, = ${o.eq}; Σ ${opsTotal(o)}]`;
+  if (c.done) return setStatus(`Done after ${k} step${k === 1 ? "" : "s"} (${o.visits} node visits): ${c.note}${opsTxt}`, "done");
+  let msg = `f${sub(k)} computed: ${c.changed.size} of ${S.cfg.nodes.length} constraint variables changed.`;
+  const pl = c.processedCtx != null ? S.E.pairLabel(c.processed, c.processedCtx) : vname(c.processed);
+  if (isSimpleWL(S.algo)) msg = `Step ${k}: processed ${pl} — ${c.changed.size ? "changed, added dep to W" : "unchanged"}; |W| = ${c.W.length}.`;
+  if (isProp(S.algo)) msg = `Step ${k}: processed ${pl} — ${c.changed.size ? "propagated to " + [...c.changed].map(vname).join(", ") : "no change"}; |W| = ${c.W.length}.`;
+  if (c.note) msg += " " + c.note;
+  msg += opsTxt;
+  setStatus(msg, c.note ? "warn" : "");
+}
+function step() {
+  if (!S) return;
+  const c = nextColumn(S.cols[S.cols.length - 1]); if (!c) return;
+  S.cols.push(c); S.selCol = null;
+  renderTable(); highlightCFG(); updateButtons(); describeLast(); scrollTableRight();
+}
+function back() {
+  if (!S || S.cols.length <= 1) return;
+  S.cols.pop(); S.selCol = null;
+  renderTable(); highlightCFG(); updateButtons();
+  setStatus(`Back to f${sub(S.cols.length - 1)}.`, ""); scrollTableRight();
+}
+function run() {
+  if (!S) return;
+  const cap = RUN_CAP[S.algo];
+  let k = 0, c;
+  while (k < cap && (c = nextColumn(S.cols[S.cols.length - 1]))) { S.cols.push(c); k++; if (c.done) break; }
+  S.selCol = null;
+  renderTable(); highlightCFG(); updateButtons(); scrollTableRight();
+  if (S.cols[S.cols.length - 1].done) describeLast();
+  else setStatus(`Stopped after ${cap} more steps without reaching a fixpoint` + (S.ana === "interval" && !S.useWidening ? " — interval lattice has infinite height; enable widening." : "."), "warn");
+}
+
+function compareAlgos() {
+  if (!S) return;
+  S.compare = [];
+  for (const a of ["naive", "rr", "wl", "wlr", "prop", "propr"])
+    for (const order of isWorklist(a) ? ["fifo", "topo"] : [null])
+      S.compare.push({ algo: a, order, ...runSilently(a, order) });
+  $("infobox").open = true;
+  renderInfo();
+  setStatus("Comparison of all algorithms (worklists with FIFO and topological order) shown above the table.", "");
+}
+
+function loadExample(k) {
+  const ex = EXAMPLES[k];
+  $("progSel").value = String(k);
+  $("src").value = ex.src;
+  $("anaSel").value = ex.ana;
+  $("insAssert").checked = !!ex.asserts;
+  $("scopeSel").value = ex.inter ? "inter" : "intra";
+  if (ex.ctx) $("ctxSel").value = ex.ctx;
+  if (ex.k) $("kIn").value = ex.k;
+  if (ex.wid) $("widSel").value = ex.wid;
+  if (ex.algo) $("algSel").value = ex.algo;
+  analysisChanged(false);
+  buildSession(false);
+}
+function analysisChanged(doRestart = true) {
+  const ana = $("anaSel").value;
+  $("varTop").checked = ana === "sign" || ana === "const";
+  if (doRestart) restart();
+}
+
+function init() {
+  $("progSel").innerHTML = EXAMPLES.map((e, k) => `<option value="${k}">${esc(e.name)}</option>`).join("") + `<option value="custom">(edited source)</option>`;
+  $("progSel").addEventListener("change", () => { if ($("progSel").value !== "custom") loadExample(+$("progSel").value); });
+  $("funSel").addEventListener("change", () => buildSession(true));
+  $("insAssert").addEventListener("change", () => buildSession(true));
+  $("anaSel").addEventListener("change", () => analysisChanged(true));
+  ["algSel", "orderSel", "widSel", "narrowIn", "varTop", "ctxSel", "kIn"].forEach(id => $(id).addEventListener("change", restart));
+  $("scopeSel").addEventListener("change", () => { if ($("scopeSel").value === "inter" && $("anaSel").value === "live") { $("anaSel").value = "sign"; analysisChanged(false); } buildSession(true); });
+  $("cmpBtn").addEventListener("click", compareAlgos);
+  $("infobox").addEventListener("toggle", layoutStickyTable);
+  $("resetBtn").addEventListener("click", () => buildSession(true));
+  $("stepBtn").addEventListener("click", step);
+  $("backBtn").addEventListener("click", back);
+  $("runBtn").addEventListener("click", run);
+  $("parseBtn").addEventListener("click", () => buildSession(true));
+  $("src").addEventListener("input", () => { $("progSel").value = "custom"; });
+  $("src").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); buildSession(true); } });
+  $("zoomIn").addEventListener("click", () => { zoom = Math.min(3, zoom * 1.2); applyZoom(); });
+  $("zoomOut").addEventListener("click", () => { zoom = Math.max(0.3, zoom / 1.2); applyZoom(); });
+  $("tzIn").addEventListener("click", () => { tzoom = Math.min(3, tzoom * 1.15); applyTableZoom(); });
+  $("tzOut").addEventListener("click", () => { tzoom = Math.max(0.4, tzoom / 1.15); applyTableZoom(); });
+  $("tzReset").addEventListener("click", () => { tzoom = 1; applyTableZoom(); });
+  document.addEventListener("keydown", e => {
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "textarea" || tag === "input" || tag === "select") return;
+    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); step(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); back(); }
+    else if (e.key === "c" || e.key === "C") document.body.classList.toggle("nocons");
+    else if (e.key === "h" || e.key === "H") document.body.classList.toggle("hideSame");
+    else if (e.key === "i" || e.key === "I") $("infobox").open = !$("infobox").open;
+    else if (e.key === "r" || e.key === "R") buildSession(true);
+  });
+  // splitter
+  let drag = false;
+  $("splitter").addEventListener("mousedown", e => { drag = true; e.preventDefault(); });
+  document.addEventListener("mousemove", e => { if (drag) $("left").style.width = Math.max(200, Math.min(window.innerWidth - 220, e.clientX)) + "px"; });
+  document.addEventListener("mouseup", () => { if (drag) { drag = false; if (S) renderTable(); } });
+  loadExample(0);
+}
+init();
+</script>
+</body>
+</html>
+
